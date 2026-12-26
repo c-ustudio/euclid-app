@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What's behind JUCE's window until it draws, and the whole start screen before Android 12: the same as Android 12's own -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/euclid_ground"/>
+    <item android:drawable="@drawable/splash_mark" android:gravity="center" android:width="288dp" android:height="288dp"/>
+</layer-list>

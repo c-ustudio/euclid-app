@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mark, E(3,8): one ring, hits on steps 0, 3 and 6 of 8. The launcher icon's front (the outer 18 dp never show) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#FFF1EFE9" android:strokeWidth="3.481" android:pathData="M33.120,54.000a20.880,20.880 0 1,0 41.760,0a20.880,20.880 0 1,0 -41.760,0z"/>
+    <path android:fillColor="#FFF1EFE9" android:pathData="M49.563,33.120a4.437,4.437 0 1,0 8.874,0a4.437,4.437 0 1,0 -8.874,0zM64.327,68.764a4.437,4.437 0 1,0 8.874,0a4.437,4.437 0 1,0 -8.874,0zM28.683,54.000a4.437,4.437 0 1,0 8.874,0a4.437,4.437 0 1,0 -8.874,0zM51.390,54.000a2.610,2.610 0 1,0 5.220,0a2.610,2.610 0 1,0 -5.220,0z"/>
+</vector>

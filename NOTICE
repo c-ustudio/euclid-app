@@ -1,0 +1,33 @@
+Euclid
+Copyright 2026 BUBBLE FIGHT Unipessoal LDA (Collective Unconscious, c-u.studio)
+
+This is the source code of Euclid, a Euclidean sequencer and synthesizer for Android phones and tablets.
+
+LICENCE
+Euclid is open source: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License, version 3, as
+published by the Free Software Foundation (the file LICENSE). It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+NOT UNDER THAT LICENCE
+- The names Euclid and Collective Unconscious, and the mark (app/android/res/drawable: ic_mark, ic_mark_mono, splash_mark, opening). You may build
+  Euclid with them for yourself. If you give a version of your own to others, give it a name and a mark of its own.
+- The songs Midnight dubbie full, London culling full, Junglist drill and Breaking dark (app/Resources/presets): Creative Commons
+  Attribution-NonCommercial 4.0 International (creativecommons.org/licenses/by-nc/4.0). Euclid builds and works without them.
+
+BY OTHERS, UNDER THEIR OWN LICENCES (the texts are in app/Resources/credits.txt, and in About)
+- core/third_party/mi: Mutable Instruments' Plaits, Braids, Beads, Rings, Warps and stmlib, by Emilie Gillet. MIT.
+- core/third_party/json.hpp: JSON for Modern C++, by Niels Lohmann. MIT.
+- app/Resources/dx7.bin: FM sounds by Aquanode (CC0 1.0) and Nick Culbertson (MIT).
+- app/Resources/kits, the ones called yard: from recordings in Virtuosity Drums and the Versilian Community Sample Library. CC0 1.0.
+- The fonts, in ui/fonts and app/Resources/fonts: SIL Open Font License 1.1, each with its text beside it.
+
+TO BUILD IT
+Euclid needs JUCE 8.0.4 (AGPLv3) beside app, core and ui. app/android/patch-juce.sh puts Euclid's repairs into it.
+    git clone --branch 8.0.4 --depth 1 https://github.com/juce-framework/JUCE.git juce
+For Android: the Android SDK with NDK 26.2.11394342 and CMake 3.22.1, JDK 17, and JUCE's Projucer (juce/extras/Projucer).
+    cd app
+    PROJUCER=/path/to/Projucer ANDROID_SDK=/path/to/sdk ./android/build-store.sh      the app as it is in the store, not signed
+On a computer, to look at it and work on it:
+    app/android/patch-juce.sh
+    cmake -S app -B app/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DEUCLID_LINK=OFF
+    ninja -C app/build

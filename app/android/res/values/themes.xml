@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Euclid" parent="@android:style/Theme.NoTitleBar.Fullscreen">
+        <item name="android:windowBackground">@drawable/opening</item>
+        <!-- the bars, until the screen covers them: without the first line Android paints them black -->
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:navigationBarColor">@color/euclid_ground</item>
+        <item name="android:statusBarColor">@color/euclid_ground</item>
+    </style>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The mark while the app starts. Its ring is 62 dp, as Mark::RADIUS in ui/Opening.h: the opening goes on from here -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp" android:height="288dp" android:viewportWidth="288" android:viewportHeight="288">
+    <path android:strokeColor="#FFF1EFE9" android:strokeWidth="10.335" android:pathData="M82.000,144.000a62.000,62.000 0 1,0 124.000,0a62.000,62.000 0 1,0 -124.000,0z"/>
+    <path android:fillColor="#FFF1EFE9" android:pathData="M130.825,82.000a13.175,13.175 0 1,0 26.350,0a13.175,13.175 0 1,0 -26.350,0zM174.666,187.841a13.175,13.175 0 1,0 26.350,0a13.175,13.175 0 1,0 -26.350,0zM68.825,144.000a13.175,13.175 0 1,0 26.350,0a13.175,13.175 0 1,0 -26.350,0zM136.250,144.000a7.750,7.750 0 1,0 15.500,0a7.750,7.750 0 1,0 -15.500,0z"/>
+</vector>

@@ -1,0 +1,11 @@
+juce/
+link/
+core/build*/
+app/build*/
+app/Builds/
+app/JuceLibraryCode/
+*.apk
+*.aab
+*.keystore
+*.jks
+.DS_Store

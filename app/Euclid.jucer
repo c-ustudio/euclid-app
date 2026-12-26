@@ -1,0 +1,382 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<JUCERPROJECT name="Euclid" projectType="guiapp" bundleIdentifier="studio.cu.euclid"
+              version="0.19.1" companyName="Collective Unconscious" companyWebsite="https://c-u.studio"
+              id="EucL1d" useAppConfig="0" addUsingNamespaceToJuceHeader="1"
+              displaySplashScreen="0" jucerFormatVersion="1" cppLanguageStandard="17"
+              defines="JUCE_WEB_BROWSER=0&#10;JUCE_USE_CURL=0">
+  <MAINGROUP id="Mg0001" name="Euclid">
+    <GROUP id="{6F1A2B3C-0000-4000-8000-000000000001}" name="Source">
+      <FILE id="J7jrqx" name="Main.cpp" compile="1" resource="0" file="Source/Main.cpp"/>
+      <FILE id="C2RdFT" name="App.h" compile="0" resource="0" file="Source/App.h"/>
+      <FILE id="V5vQdQ" name="App.cpp" compile="1" resource="0" file="Source/App.cpp"/>
+      <FILE id="EvThC1" name="Everything.cpp" compile="1" resource="0" file="Source/Everything.cpp"/>
+      <FILE id="rCG9FB" name="Look.h" compile="0" resource="0" file="Source/Look.h"/>
+      <FILE id="xtGdla" name="Look.cpp" compile="1" resource="0" file="Source/Look.cpp"/>
+      <FILE id="9bkLc7" name="Widgets.h" compile="0" resource="0" file="Source/Widgets.h"/>
+      <FILE id="hNknqP" name="Widgets.cpp" compile="1" resource="0" file="Source/Widgets.cpp"/>
+      <FILE id="LOyJMB" name="Panels.h" compile="0" resource="0" file="Source/Panels.h"/>
+      <FILE id="bCG7QL" name="Panels.cpp" compile="1" resource="0" file="Source/Panels.cpp"/>
+      <FILE id="ScrnH1" name="Screen.h" compile="0" resource="0" file="Source/Screen.h"/>
+      <FILE id="ScrnC1" name="Screen.cpp" compile="1" resource="0" file="Source/Screen.cpp"/>
+      <FILE id="CrshH1" name="Crash.h" compile="0" resource="0" file="Source/Crash.h"/>
+      <FILE id="CrshC1" name="Crash.cpp" compile="1" resource="0" file="Source/Crash.cpp"/>
+      <FILE id="PhonH1" name="Phone.h" compile="0" resource="0" file="Source/Phone.h"/>
+      <FILE id="PhonC1" name="Phone.cpp" compile="1" resource="0" file="Source/Phone.cpp"/>
+      <FILE id="KyRwC1" name="KeyRows.cpp" compile="1" resource="0" file="Source/KeyRows.cpp"/>
+      <FILE id="KyRwH1" name="KeyRows.h" compile="0" resource="0" file="Source/KeyRows.h"/>
+      <FILE id="ScKyC1" name="ScreenKeys.cpp" compile="1" resource="0" file="Source/ScreenKeys.cpp"/>
+      <FILE id="SndsH1" name="Sounds.h" compile="0" resource="0" file="Source/Sounds.h"/>
+      <FILE id="SndsC1" name="Sounds.cpp" compile="1" resource="0" file="Source/Sounds.cpp"/>
+      <FILE id="WavVH1" name="WaveView.h" compile="0" resource="0" file="Source/WaveView.h"/>
+      <FILE id="WavVC1" name="WaveView.cpp" compile="1" resource="0" file="Source/WaveView.cpp"/>
+      <FILE id="CrdtC1" name="Credits.cpp" compile="1" resource="0" file="Source/Credits.cpp"/>
+      <FILE id="KyPgC1" name="KeyPages.cpp" compile="1" resource="0" file="Source/KeyPages.cpp"/>
+      <FILE id="WhMvC1" name="WhatMoves.cpp" compile="1" resource="0" file="Source/WhatMoves.cpp"/>
+      <FILE id="WhMvH1" name="WhatMoves.h" compile="0" resource="0" file="Source/WhatMoves.h"/>
+      <FILE id="ParmH1" name="Params.h" compile="0" resource="0" file="Source/Params.h"/>
+      <FILE id="MidiH1" name="Midi.h" compile="0" resource="0" file="Source/Midi.h"/>
+      <FILE id="MidiC1" name="Midi.cpp" compile="1" resource="0" file="Source/Midi.cpp"/>
+      <FILE id="SfLmH1" name="SafetyLimiter.h" compile="0" resource="0" file="Source/SafetyLimiter.h"/>
+      <FILE id="KeptH1" name="Kept.h" compile="0" resource="0" file="Source/Kept.h"/>
+      <FILE id="WholH1" name="Whole.h" compile="0" resource="0" file="Source/Whole.h"/>
+      <FILE id="ExptH1" name="Export.h" compile="0" resource="0" file="Source/Export.h"/>
+      <FILE id="ExptC1" name="Export.cpp" compile="1" resource="0" file="Source/Export.cpp"/>
+      <FILE id="ExpPg1" name="ExportPage.cpp" compile="1" resource="0" file="Source/ExportPage.cpp"/>
+      <FILE id="AudPg1" name="AudioPage.cpp" compile="1" resource="0" file="Source/AudioPage.cpp"/>
+      <FILE id="PrtSH1" name="PartStrip.h" compile="0" resource="0" file="Source/PartStrip.h"/>
+      <FILE id="PrtSC1" name="PartStrip.cpp" compile="1" resource="0" file="Source/PartStrip.cpp"/>
+      <FILE id="ListH1" name="Lists.h" compile="0" resource="0" file="Source/Lists.h"/>
+      <FILE id="ListC1" name="Lists.cpp" compile="1" resource="0" file="Source/Lists.cpp"/>
+      <FILE id="SngVH1" name="SongView.h" compile="0" resource="0" file="Source/SongView.h"/>
+      <FILE id="SngVC1" name="SongView.cpp" compile="1" resource="0" file="Source/SongView.cpp"/>
+      <FILE id="BlksH1" name="Blocks.h" compile="0" resource="0" file="Source/Blocks.h"/>
+      <FILE id="BlksC1" name="Blocks.cpp" compile="1" resource="0" file="Source/Blocks.cpp"/>
+      <FILE id="LivVH1" name="LiveView.h" compile="0" resource="0" file="Source/LiveView.h"/>
+      <FILE id="LivVC1" name="LiveView.cpp" compile="1" resource="0" file="Source/LiveView.cpp"/>
+      <FILE id="LinkH1" name="LinkSync.h" compile="0" resource="0" file="Source/LinkSync.h"/>
+      <FILE id="LinkC1" name="LinkSync.cpp" compile="1" resource="0" file="Source/LinkSync.cpp"/>
+    </GROUP>
+    <GROUP id="{6F1A2B3C-0000-4000-8000-000000000003}" name="ui">
+      <FILE id="UiThH1" name="Theme.h" compile="0" resource="0" file="../ui/Theme.h"/>
+      <FILE id="UiThC1" name="Theme.cpp" compile="1" resource="0" file="../ui/Theme.cpp"/>
+      <FILE id="UiOpH1" name="Opening.h" compile="0" resource="0" file="../ui/Opening.h"/>
+      <FILE id="UiMvH1" name="Moves.h" compile="0" resource="0" file="../ui/Moves.h"/>
+      <FILE id="UiRvH1" name="RingsView.h" compile="0" resource="0" file="../ui/RingsView.h"/>
+      <FILE id="UiRvC1" name="RingsView.cpp" compile="1" resource="0" file="../ui/RingsView.cpp"/>
+      <FILE id="UiCmC1" name="CardMenu.cpp" compile="1" resource="0" file="../ui/CardMenu.cpp"/>
+      <FILE id="UiCmH1" name="CardMenu.h" compile="0" resource="0" file="../ui/CardMenu.h"/>
+      <FILE id="UiLkC1" name="LivingKey.cpp" compile="1" resource="0" file="../ui/LivingKey.cpp"/>
+      <FILE id="UiLkH1" name="LivingKey.h" compile="0" resource="0" file="../ui/LivingKey.h"/>
+      <FILE id="UiScH1" name="ScopeView.h" compile="0" resource="0" file="../ui/ScopeView.h"/>
+      <FILE id="UiScC1" name="ScopeView.cpp" compile="1" resource="0" file="../ui/ScopeView.cpp"/>
+      <FILE id="UiOsH1" name="OscOut.h" compile="0" resource="0" file="../ui/OscOut.h"/>
+      <FILE id="UiOsC1" name="OscOut.cpp" compile="1" resource="0" file="../ui/OscOut.cpp"/>
+    </GROUP>
+    <GROUP id="{6F1A2B3C-0000-4000-8000-000000000002}" name="Resources">
+      <FILE id="UiFnt1" name="Inter-Medium.ttf" compile="0" resource="1"
+            file="../ui/fonts/Inter-Medium.ttf"/>
+      <FILE id="UiFnt2" name="Inter-SemiBold.ttf" compile="0" resource="1"
+            file="../ui/fonts/Inter-SemiBold.ttf"/>
+      <FILE id="UiFnt3" name="Inter-ExtraBold.ttf" compile="0" resource="1"
+            file="../ui/fonts/Inter-ExtraBold.ttf"/>
+      <FILE id="UiFnt7" name="InterTight-Black.ttf" compile="0" resource="1"
+            file="../ui/fonts/InterTight-Black.ttf"/>
+      <FILE id="UiFnt4" name="IBMPlexMono-Regular.ttf" compile="0" resource="1"
+            file="../ui/fonts/IBMPlexMono-Regular.ttf"/>
+      <FILE id="UiFnt5" name="IBMPlexMono-Medium.ttf" compile="0" resource="1"
+            file="../ui/fonts/IBMPlexMono-Medium.ttf"/>
+      <FILE id="UiFnt6" name="IBMPlexMono-SemiBold.ttf" compile="0" resource="1"
+            file="../ui/fonts/IBMPlexMono-SemiBold.ttf"/>
+      <FILE id="dHebjG" name="SpaceMono-Regular.ttf" compile="0" resource="1"
+            file="Resources/fonts/SpaceMono-Regular.ttf"/>
+      <FILE id="5JynZV" name="SpaceMono-Bold.ttf" compile="0" resource="1"
+            file="Resources/fonts/SpaceMono-Bold.ttf"/>
+      <FILE id="PY3wtm" name="BebasNeue-Regular.ttf" compile="0" resource="1"
+            file="Resources/fonts/BebasNeue-Regular.ttf"/>
+      <FILE id="DrkBr1" name="Breaking dark.json" compile="0" resource="1" file="Resources/presets/Breaking dark.json"/>
+      <FILE id="ccMdnv" name="Drone.json" compile="0" resource="1" file="Resources/presets/Drone.json"/>
+      <FILE id="Dx7Bn1" name="dx7.bin" compile="0" resource="1" file="Resources/dx7.bin"/>
+      <FILE id="CrdtR1" name="credits.txt" compile="0" resource="1" file="Resources/credits.txt"/>
+      <FILE id="GenJs1" name="Generative.json" compile="0" resource="1" file="Resources/presets/Generative.json"/>
+      <FILE id="JngLe1" name="Junglist drill.json" compile="0" resource="1" file="Resources/presets/Junglist drill.json"/>
+      <FILE id="dUmXb7" name="Live.json" compile="0" resource="1" file="Resources/presets/Live.json"/>
+      <FILE id="LdnCf1" name="London culling full.json" compile="0" resource="1" file="Resources/presets/London culling full.json"/>
+      <FILE id="MdnDf1" name="Midnight dubbie full.json" compile="0" resource="1" file="Resources/presets/Midnight dubbie full.json"/>
+      <FILE id="4F1nP5" name="Start.json" compile="0" resource="1" file="Resources/presets/Start.json"/>
+      <FILE id="hrVonG" name="k44100_606-0.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_606-0.wav"/>
+      <FILE id="f2KYLV" name="k44100_606-1.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_606-1.wav"/>
+      <FILE id="lT0En9" name="k44100_606-2.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_606-2.wav"/>
+      <FILE id="KqQ6By" name="k44100_606-3.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_606-3.wav"/>
+      <FILE id="Kgx25P" name="k44100_707-0.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_707-0.wav"/>
+      <FILE id="aMseZx" name="k44100_707-1.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_707-1.wav"/>
+      <FILE id="96KDhL" name="k44100_707-2.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_707-2.wav"/>
+      <FILE id="K0dpt0" name="k44100_707-3.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_707-3.wav"/>
+      <FILE id="YbiPMO" name="k44100_808-0.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_808-0.wav"/>
+      <FILE id="KFv1Cc" name="k44100_808-1.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_808-1.wav"/>
+      <FILE id="CdTnZb" name="k44100_808-2.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_808-2.wav"/>
+      <FILE id="LTSoqX" name="k44100_808-3.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_808-3.wav"/>
+      <FILE id="imLE1I" name="k44100_909-0.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_909-0.wav"/>
+      <FILE id="go7LQh" name="k44100_909-1.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_909-1.wav"/>
+      <FILE id="Bib85i" name="k44100_909-2.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_909-2.wav"/>
+      <FILE id="Cxdu6h" name="k44100_909-3.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_909-3.wav"/>
+      <FILE id="3g4GQ8" name="k44100_acid-0.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_acid-0.wav"/>
+      <FILE id="H9odRf" name="k44100_acid-1.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_acid-1.wav"/>
+      <FILE id="dGlRoC" name="k44100_acid-2.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_acid-2.wav"/>
+      <FILE id="WeGHYU" name="k44100_acid-3.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_acid-3.wav"/>
+      <FILE id="l2qGLp" name="k44100_acoustic-0.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_acoustic-0.wav"/>
+      <FILE id="oGa0SR" name="k44100_acoustic-1.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_acoustic-1.wav"/>
+      <FILE id="mlS09I" name="k44100_acoustic-2.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_acoustic-2.wav"/>
+      <FILE id="xTPkM1" name="k44100_acoustic-3.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_acoustic-3.wav"/>
+      <FILE id="L63i9I" name="k44100_cr78-0.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_cr78-0.wav"/>
+      <FILE id="nmylwu" name="k44100_cr78-1.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_cr78-1.wav"/>
+      <FILE id="1nMoAw" name="k44100_cr78-2.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_cr78-2.wav"/>
+      <FILE id="HJGl6g" name="k44100_cr78-3.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_cr78-3.wav"/>
+      <FILE id="HQ2qA5" name="k44100_default-0.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_default-0.wav"/>
+      <FILE id="T5Xpue" name="k44100_default-1.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_default-1.wav"/>
+      <FILE id="h3BrLa" name="k44100_default-2.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_default-2.wav"/>
+      <FILE id="IpKta2" name="k44100_default-3.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_default-3.wav"/>
+      <FILE id="Ii1l6z" name="k44100_dmx-0.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_dmx-0.wav"/>
+      <FILE id="pEwyuG" name="k44100_dmx-1.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_dmx-1.wav"/>
+      <FILE id="CwyhJM" name="k44100_dmx-2.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_dmx-2.wav"/>
+      <FILE id="WoMKA4" name="k44100_dmx-3.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_dmx-3.wav"/>
+      <FILE id="wPd92K" name="k44100_dub-0.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_dub-0.wav"/>
+      <FILE id="NqdtE4" name="k44100_dub-1.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_dub-1.wav"/>
+      <FILE id="2J22GV" name="k44100_dub-2.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_dub-2.wav"/>
+      <FILE id="aQyznY" name="k44100_dub-3.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_dub-3.wav"/>
+      <FILE id="31KGTy" name="k44100_linn-0.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_linn-0.wav"/>
+      <FILE id="aj16S6" name="k44100_linn-1.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_linn-1.wav"/>
+      <FILE id="aaM0Oa" name="k44100_linn-2.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_linn-2.wav"/>
+      <FILE id="CybSih" name="k44100_linn-3.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_linn-3.wav"/>
+      <FILE id="GjvVLM" name="k44100_minipops-0.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_minipops-0.wav"/>
+      <FILE id="RPNL2r" name="k44100_minipops-1.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_minipops-1.wav"/>
+      <FILE id="ZN7Wla" name="k44100_minipops-2.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_minipops-2.wav"/>
+      <FILE id="qjP8Zq" name="k44100_minipops-3.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_minipops-3.wav"/>
+      <FILE id="FWZb1y" name="k44100_simmons-0.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_simmons-0.wav"/>
+      <FILE id="xNKCxf" name="k44100_simmons-1.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_simmons-1.wav"/>
+      <FILE id="ffRbep" name="k44100_simmons-2.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_simmons-2.wav"/>
+      <FILE id="ZBf7yv" name="k44100_simmons-3.wav" compile="0" resource="1"
+            file="Resources/kits/k44100_simmons-3.wav"/>
+      <FILE id="YYTyxF" name="k48000_606-0.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_606-0.wav"/>
+      <FILE id="hRnJy6" name="k48000_606-1.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_606-1.wav"/>
+      <FILE id="IDfUvy" name="k48000_606-2.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_606-2.wav"/>
+      <FILE id="2nX41G" name="k48000_606-3.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_606-3.wav"/>
+      <FILE id="ziBE05" name="k48000_707-0.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_707-0.wav"/>
+      <FILE id="wkM1wI" name="k48000_707-1.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_707-1.wav"/>
+      <FILE id="ZLiDBI" name="k48000_707-2.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_707-2.wav"/>
+      <FILE id="VgA9u5" name="k48000_707-3.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_707-3.wav"/>
+      <FILE id="A81EaG" name="k48000_808-0.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_808-0.wav"/>
+      <FILE id="uOqNrZ" name="k48000_808-1.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_808-1.wav"/>
+      <FILE id="Ybtq4p" name="k48000_808-2.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_808-2.wav"/>
+      <FILE id="yVM8vV" name="k48000_808-3.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_808-3.wav"/>
+      <FILE id="dXrg0j" name="k48000_909-0.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_909-0.wav"/>
+      <FILE id="HTPIIX" name="k48000_909-1.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_909-1.wav"/>
+      <FILE id="IdygvC" name="k48000_909-2.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_909-2.wav"/>
+      <FILE id="OfX7ju" name="k48000_909-3.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_909-3.wav"/>
+      <FILE id="HiuLze" name="k48000_acid-0.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_acid-0.wav"/>
+      <FILE id="gGAGld" name="k48000_acid-1.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_acid-1.wav"/>
+      <FILE id="qnqvLk" name="k48000_acid-2.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_acid-2.wav"/>
+      <FILE id="L9JX00" name="k48000_acid-3.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_acid-3.wav"/>
+      <FILE id="QrchaR" name="k48000_acoustic-0.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_acoustic-0.wav"/>
+      <FILE id="dtZtKa" name="k48000_acoustic-1.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_acoustic-1.wav"/>
+      <FILE id="NejBqs" name="k48000_acoustic-2.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_acoustic-2.wav"/>
+      <FILE id="zdlgov" name="k48000_acoustic-3.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_acoustic-3.wav"/>
+      <FILE id="9OaVtv" name="k48000_cr78-0.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_cr78-0.wav"/>
+      <FILE id="GWBMoj" name="k48000_cr78-1.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_cr78-1.wav"/>
+      <FILE id="STzuiJ" name="k48000_cr78-2.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_cr78-2.wav"/>
+      <FILE id="p8dz36" name="k48000_cr78-3.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_cr78-3.wav"/>
+      <FILE id="kuLf98" name="k48000_default-0.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_default-0.wav"/>
+      <FILE id="ts0BOs" name="k48000_default-1.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_default-1.wav"/>
+      <FILE id="dHyzNp" name="k48000_default-2.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_default-2.wav"/>
+      <FILE id="gqyWWp" name="k48000_default-3.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_default-3.wav"/>
+      <FILE id="McUZhD" name="k48000_dmx-0.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_dmx-0.wav"/>
+      <FILE id="035Wzi" name="k48000_dmx-1.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_dmx-1.wav"/>
+      <FILE id="tQ2SCz" name="k48000_dmx-2.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_dmx-2.wav"/>
+      <FILE id="jCLC4c" name="k48000_dmx-3.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_dmx-3.wav"/>
+      <FILE id="8xGrXd" name="k48000_dub-0.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_dub-0.wav"/>
+      <FILE id="5VZJfe" name="k48000_dub-1.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_dub-1.wav"/>
+      <FILE id="2szFnb" name="k48000_dub-2.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_dub-2.wav"/>
+      <FILE id="OYJcv3" name="k48000_dub-3.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_dub-3.wav"/>
+      <FILE id="YardK0" name="k48000_yard-0.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_yard-0.wav"/>
+      <FILE id="YardK1" name="k48000_yard-1.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_yard-1.wav"/>
+      <FILE id="YardK2" name="k48000_yard-2.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_yard-2.wav"/>
+      <FILE id="YardK3" name="k48000_yard-3.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_yard-3.wav"/>
+      <FILE id="YardK5" name="k48000_yard-5.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_yard-5.wav"/>
+      <FILE id="YardK6" name="k48000_yard-6.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_yard-6.wav"/>
+      <FILE id="YardK7" name="k48000_yard-7.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_yard-7.wav"/>
+      <FILE id="G8lS2v" name="k48000_linn-0.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_linn-0.wav"/>
+      <FILE id="fQRUEe" name="k48000_linn-1.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_linn-1.wav"/>
+      <FILE id="Iq7JjQ" name="k48000_linn-2.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_linn-2.wav"/>
+      <FILE id="AKcFHM" name="k48000_linn-3.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_linn-3.wav"/>
+      <FILE id="1sfbFd" name="k48000_minipops-0.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_minipops-0.wav"/>
+      <FILE id="s3rgDZ" name="k48000_minipops-1.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_minipops-1.wav"/>
+      <FILE id="8WG6Iu" name="k48000_minipops-2.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_minipops-2.wav"/>
+      <FILE id="yC8KGa" name="k48000_minipops-3.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_minipops-3.wav"/>
+      <FILE id="6Zvtrh" name="k48000_simmons-0.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_simmons-0.wav"/>
+      <FILE id="jzXyBO" name="k48000_simmons-1.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_simmons-1.wav"/>
+      <FILE id="UxZUG5" name="k48000_simmons-2.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_simmons-2.wav"/>
+      <FILE id="IvJADK" name="k48000_simmons-3.wav" compile="0" resource="1"
+            file="Resources/kits/k48000_simmons-3.wav"/>
+    </GROUP>
+  </MAINGROUP>
+  <EXPORTFORMATS>
+    <ANDROIDSTUDIO targetFolder="Builds/Android" androidMinimumSDK="26" androidTargetSDK="34"
+                   androidVersionCode="47" androidScreenOrientation="unspecified"
+                   androidBluetoothScanNeeded="1" androidBluetoothConnectNeeded="1"
+                   androidInternetNeeded="1" microphonePermissionNeeded="1" androidManifestCustomXmlElements="&lt;manifest&gt;&lt;uses-feature android:name=&quot;android.software.midi&quot; android:required=&quot;false&quot;/&gt;&lt;uses-permission android:name=&quot;android.permission.FOREGROUND_SERVICE&quot;/&gt;&lt;uses-permission android:name=&quot;android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK&quot;/&gt;&lt;uses-permission android:name=&quot;android.permission.POST_NOTIFICATIONS&quot;/&gt;&lt;uses-permission android:name=&quot;android.permission.CHANGE_WIFI_MULTICAST_STATE&quot;/&gt;&lt;application android:icon=&quot;@mipmap/ic_launcher&quot; android:enableOnBackInvokedCallback=&quot;false&quot;&gt;&lt;activity android:name=&quot;studio.cu.euclid.EuclidActivity&quot; android:stateNotNeeded=&quot;true&quot; android:configChanges=&quot;keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|navigation|uiMode|density|fontScale|locale|layoutDirection|colorMode|touchscreen|mcc|mnc&quot;/&gt;&lt;service android:name=&quot;studio.cu.euclid.PlaybackService&quot; android:exported=&quot;false&quot; android:foregroundServiceType=&quot;mediaPlayback&quot;/&gt;&lt;/application&gt;&lt;/manifest&gt;"
+                   externalLibraries="euclid_sound&#10;euclid_mi&#10;euclid_core"
+                   androidTheme="@style/Euclid" androidActivitySubClassName="studio.cu.euclid.EuclidActivity"
+                   androidAdditionalJavaFolders="android/java" androidAdditionalResourceFolders="android/res"
+                   androidBluetoothAdvertiseNeeded="0" androidReadMediaAudioPermission="0"
+                   androidReadMediaImagesPermission="0" androidReadMediaVideoPermission="0"
+                   androidExternalWriteNeeded="0" androidEnableContentSharing="1">
+      <CONFIGURATIONS>
+        <CONFIGURATION isDebug="1" name="Debug" headerPath="../../../core/include&#10;../../../ui&#10;../../../core/sound/include&#10;../../../link/include&#10;../../../link/modules/asio-standalone/asio/include"
+                       libraryPath="../../../core/build-android-arm64" androidArchitectures="arm64-v8a"
+                       optimisation="3"/>
+        <CONFIGURATION isDebug="0" name="Release" headerPath="../../../core/include&#10;../../../ui&#10;../../../core/sound/include&#10;../../../link/include&#10;../../../link/modules/asio-standalone/asio/include"
+                       libraryPath="../../../core/build-android-arm64" androidArchitectures="arm64-v8a"
+                       optimisation="3"/>
+      </CONFIGURATIONS>
+      <MODULEPATHS>
+        <MODULEPATH id="juce_core" path="../juce/modules"/>
+        <MODULEPATH id="juce_events" path="../juce/modules"/>
+        <MODULEPATH id="juce_data_structures" path="../juce/modules"/>
+        <MODULEPATH id="juce_graphics" path="../juce/modules"/>
+        <MODULEPATH id="juce_gui_basics" path="../juce/modules"/>
+        <MODULEPATH id="juce_gui_extra" path="../juce/modules"/>
+        <MODULEPATH id="juce_audio_basics" path="../juce/modules"/>
+        <MODULEPATH id="juce_audio_devices" path="../juce/modules"/>
+        <MODULEPATH id="juce_audio_formats" path="../juce/modules"/>
+        <MODULEPATH id="juce_audio_processors" path="../juce/modules"/>
+        <MODULEPATH id="juce_audio_utils" path="../juce/modules"/>
+        <MODULEPATH id="juce_osc" path="../juce/modules"/>
+      </MODULEPATHS>
+    </ANDROIDSTUDIO>
+  </EXPORTFORMATS>
+  <MODULES>
+    <MODULE id="juce_audio_basics" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_audio_devices" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_audio_formats" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_audio_processors" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_audio_utils" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_core" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_data_structures" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_events" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_graphics" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_gui_basics" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_gui_extra" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+    <MODULE id="juce_osc" showAllCode="1" useLocalCopy="0" useGlobalPath="0"/>
+  </MODULES>
+  <JUCEOPTIONS JUCE_STRICT_REFCOUNTEDPOINTER="1" JUCE_USE_MP3AUDIOFORMAT="1"
+               JUCE_USE_ANDROID_OBOE="1" JUCE_WEB_BROWSER="0" JUCE_USE_CURL="0"/>
+</JUCERPROJECT>
