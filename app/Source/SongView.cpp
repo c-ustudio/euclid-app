@@ -167,11 +167,11 @@ void SongView::setOwn(int o){
 void SongView::inHand(){ if (what_ == Press && on_ >= 0){ what_ = Slide; to_ = slide0_ = slide_; phone::tick(); own(on_, ring_); return; } if (what_ == Tap && on_ >= 0){ crash::crumb("song: section " + String(on_ + 1) + " in hand"); what_ = Carry; picked = on_; own(-1, -1); phone::tick(); redraw(); } }
 
 // ----- what's shown -----
-void SongView::pull(const Engine& E, const Sound&){
+void SongView::pull(const Engine& E, const Sound& S){
   if (!isVisible()) return;
   const int np = jmax(1, E.parts()); now_.rows = E.piece.rows; now_.bpm = E.bpm; now_.bars = E.pieceLength(); now_.row = -1; now_.time = 0; if (const int s = E.pieceRow(); s >= 0 && s < (int)now_.rows.size() && now_.rows[(size_t)s].times > 1){ now_.row = s; now_.time = E.pieceTime(); }
   now_.at = -1; now_.any.fill(-1); if (const int s = E.pieceRow(); s >= 0 && s < (int)now_.rows.size()) for (int r = 0; r < (int)E.rings.size(); r++) if (now_.rows[(size_t)s].on[(size_t)r] == Section::ANY){ now_.at = s; now_.any[(size_t)r] = E.ringPart(r); }   // (?: what's there now)
-  now_.parts.resize((size_t)np); now_.mutes.resize((size_t)np); now_.names.clear(); for (auto& t : E.rings) now_.names.push_back(App::ringName((int)now_.names.size(), t));
+  now_.parts.resize((size_t)np); now_.mutes.resize((size_t)np); now_.names.clear(); for (auto& t : E.rings) now_.names.push_back(App::ringName((int)now_.names.size(), t, S));
   if (now_.rows.empty()) for (int k = 0; k < np; k++) now_.rows.push_back(Section{ k });
   read_.resize((size_t)np); for (int p = 0; p < np; p++){ now_.mutes[(size_t)p] = E.partMutes(p); now_.parts[(size_t)p] = blocks::of(E, p, read_[(size_t)p]); }
 }
@@ -222,6 +222,7 @@ void SongView::drawBlocks(Graphics& g){
         if ((m >> r) & 1u){ g.setColour(Colour(0xff101114)); g.fillRoundedRectangle(b, 7); g.setColour(c.withAlpha(0.35f)); g.drawRoundedRectangle(b.reduced(0.5f), 7, 1); continue; }
         g.setColour(c.withAlpha(q.plays ? 0.92f : 0.18f)); g.fillRoundedRectangle(b, 7);
         if (q.hits){ g.setColour(Colours::black.withAlpha(0.42f)); g.fillRectList(blocks::list(marks(s, r))); }
+        blocks::drawMoves(g, q, b, Colours::black.withAlpha(0.8f));
         if (w.f){ const float fw = jmax(5.f, b.getWidth() * (float)w.f / 16.f / (float)w.b); g.setColour(Colours::white.withAlpha(0.55f)); const auto q2 = b.withLeft(b.getRight() - jmin(b.getWidth(), fw)); Path end; end.addRoundedRectangle(q2.getX(), q2.getY(), q2.getWidth(), q2.getHeight(), 7, 7, fw >= b.getWidth(), true, fw >= b.getWidth(), true); g.fillPath(end); }
       }
     }
@@ -265,7 +266,7 @@ SongPanel::SongPanel(SongView& v) : view_(v){
     v.aim(false); if (rows[(size_t)s].then != k){ auto w = rows[(size_t)s]; w.then = k; w.to = -1; A.setSection(s, w); } tick(); };
   auto arrow = [](float d){ return [d](Graphics& g, Rectangle<float> r, Colour c){ const auto o = r.getCentre(); Path p; p.addTriangle(o.x - 5 * d, o.y - 6, o.x + 6 * d, o.y, o.x - 5 * d, o.y + 6); g.setColour(c); g.fillPath(p); }; };
   auto make = [this](std::unique_ptr<HwKey>& q, const char* s, float size){ q = std::make_unique<HwKey>(s); q->fontSize = size; q->centred = true; };
-  make(earlier, "", 13); make(later, "", 13); make(copy, "COPY", 13); make(del, "DELETE", 13); make(keep, "KEEP WHAT I JUST PLAYED", 13); make(loop, "LOOP", 13); earlier->icon = arrow(-1); later->icon = arrow(1);
+  make(earlier, "", 13); make(later, "", 13); make(copy, "COPY", 13); make(del, "DELETE", 13); make(keep, "CAPTURE WHAT I PLAYED", 13); make(loop, "LOOP", 13); earlier->icon = arrow(-1); later->icon = arrow(1);
   auto carry = [&v](int d){ return [&v, d]{ const int from = v.picked, to = from + d; if (to < 0 || to >= v.sections()) return; crash::crumb("song: carried"); v.pick(to); App::get().moveSection(from, to); v.pick(to); }; };
   earlier->onClick = carry(-1); later->onClick = carry(1);
   copy->onClick = [&v]{ auto& A = App::get(); const auto rows = A.piece().rows; const int s = v.picked; if (!isPositiveAndBelow(s, (int)rows.size())) return; if ((int)rows.size() >= euclid::SECTIONS_MAX){ v.say("Sixty-four sections is the most"); return; } crash::crumb("song: copy"); A.addSection(s + 1, rows[(size_t)s]); v.pick(s + 1); };

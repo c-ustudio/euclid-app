@@ -90,6 +90,7 @@ void decodeCells(Ring& t, const json* arr){
 bool okSrc(const std::string& id){
   static const std::set<std::string> F = {"lfo1","lfo2","env","vel","key","rnd","la","lb","m1","m2","m3","m4","xy.x","xy.y","flow","arc","t1","t2","t3","t4","mx1","mx2","mx3","mt"};
   if (F.count(id)) return true;
+  if (id.size() == 3 && id[0] == 'm' && id[1] == 'o') return id[2] >= '0' && id[2] < '0' + MOTION_LANES;
   auto tail = [&](const char* p, int maxDigits) -> int { size_t L = std::strlen(p); if (id.compare(0, L, p) != 0) return -1; std::string d = id.substr(L);
     if (d.empty() || (int)d.size() > maxDigits) return -1; for (char ch : d) if (ch < '0' || ch > '9') return -1; return std::atoi(d.c_str()); };
   int h = tail("hit:", 1); if (h >= 0 && h <= 7) return true;
@@ -103,6 +104,17 @@ bool okDst(const std::string& id){
   if (!head || b.empty() || b.size() > 4) return false;
   for (char ch : b) if (ch < 'a' || ch > 'z') return false;
   return true;
+}
+// motion: [[lane, bars, [at, v, at, v, ...]], ...]
+std::shared_ptr<const Motion> decMotion(const json* b, int lanes = MOTION_LANES){
+  if (!b || !b->is_array()) return nullptr;
+  auto m = std::make_shared<Motion>(); bool any = false;
+  for (size_t i = 0; i < b->size() && i < 32; i++){
+    const json& e = (*b)[i]; if (!e.is_array()) continue; const int l = ji(at(e, 0)); const json* p = at(e, 2); if (l < 0 || l >= lanes || isNull(at(e, 0)) || !p || !p->is_array()) continue;
+    std::vector<MotionPt> v; for (size_t k = 0; k + 1 < p->size() && v.size() < 4 * (size_t)MOTION_PTS; k += 2) v.push_back({ (uint16_t)clampi(ji(at(*p, k)), 0, MOTION_ONE), (int16_t)clampi(ji(at(*p, k + 1)), -1000, 1000) });
+    m->l[(size_t)l] = MotionLine::of(ji(at(e, 1)), std::move(v)); any = any || !m->l[(size_t)l].p.empty();
+  }
+  if (!any) return nullptr; return m;
 }
 ModState decModState(const json* b){
   ModState m; if (!b || !b->is_object()) return m;
@@ -221,6 +233,7 @@ bool Engine::applyPatternState(const void* parsed){
   int want = std::min(MAX_RINGS, (int)tr->size());
   while ((int)rings.size() < want) rings.push_back(makeRing((int)rings.size()));
   while ((int)rings.size() > std::max(4, want)) rings.pop_back();
+  motionOff();   // (whatever finger was on something was on another pattern's)
   for (size_t i = 0; i < tr->size() && i < rings.size(); i++){
     const json& sv = (*tr)[i]; if (!truthy(&sv)) continue;
     Ring& t = rings[i];
@@ -254,6 +267,7 @@ bool Engine::applyPatternState(const void* parsed){
       double d = num(get(*lf, "d")); t.lfo.d = clampd(d && !std::isnan(d) ? d : 0.75, 0.25, 1);
     }
     t.cells = {}; t.cellGen++; decodeCells(t, get(sv, "c")); decodePins(t, get(sv, "pin")); decodeNudges(t, get(sv, "nd")); decodeInner(t, get(sv, "ri"));
+    t.mo = decMotion(get(sv, "mo"));
     { const json* a = get(sv, "ac"); const double v = num(a); t.ac = isNull(a) || !std::isfinite(v) ? 0 : clampd(v, 0, 1); }
     t.mod = decModState(get(sv, "md"));
     t.mute = truthy(get(sv, "mute"));
@@ -304,7 +318,7 @@ void Engine::setHarm(const void* p){
   if (double sd = num(get(*h, "seed")); std::isfinite(sd)) harm.seed = toInt32(sd);
   { std::string md = str(get(*h, "md")); harm.md = (md == "fn" || md == "nr" || md == "pd") ? md : "fn"; }
   harm.pd = num(get(*h, "pd")) == 7 ? 7 : 0;
-  harm.arc = decArc(get(*h, "arc"));
+  harm.arc = decArc(get(*h, "arc")); harm.mo = decMotion(get(*h, "mo"), 4);
   harm.fixed.clear();
   const json* fx = get(*h, "fixed");
   if (fx && fx->is_array() && (int)fx->size() == harm.loop && harm.loop > 0)
@@ -333,7 +347,7 @@ void Engine::readParts(const void* v){
     q.h = std::make_shared<Harmony>(now);
     for (size_t r = 0; r < rings.size(); r++){
       auto x = std::make_shared<Ring>(rings[r]); q.r[r] = x; Ring& t = *x; if (r >= sc->size()){ t.mute = true; continue; } const json& st = (*sc)[r]; if (!st.is_object()) continue;
-      t.im = 0; setRingPat(t, &st); if (!isNull(get(st, "mu"))) t.mute = truthy(get(st, "mu"));
+      t.im = 0; t.mo = decMotion(get(st, "mo")); setRingPat(t, &st); if (!isNull(get(st, "mu"))) t.mute = truthy(get(st, "mu"));
       if (!isNull(get(st, "oc"))) t.oct = clampi(ji(get(st, "oc")), 0, 7);
       if (const json* s = get(st, "sc"); s && s->is_string()){ const auto k = s->get<std::string>(); t.scale = SCALE_KEYS.count(k) ? k : "off"; t.root = clampi(ji(get(st, "rt")), 0, 11); }
       if (!isNull(get(st, "ac"))){ const double x = num(get(st, "ac")); t.ac = std::isfinite(x) ? clampd(x, 0, 1) : 0; }

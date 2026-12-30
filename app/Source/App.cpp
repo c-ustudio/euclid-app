@@ -223,6 +223,7 @@ void App::process(float* L, float* R, int n){
     const bool m = midi.mode.load() != MidiOut::Off, local = !m || midi.phoneSound.load();
     E_->midiOut = m;
     const int part = E_->part(), tried = E_->tryingRing();
+    E_->handAt = std::max(0.0, blockAt_ - outLatUs_ / 1e6);   // (AUTOMATE: a hand goes with what the ear has by now)
     E_->run(S_->now() + n / sr_ + 0.03 + (m ? std::max(0.0, midi.latencyMs.load()) / 1000 : 0.0), notes_, ccs_);   // early MIDI is never already late
     if (E_->landedSlot >= 0) loads_++; if (E_->landedSlot >= 0 || E_->part() != part) patternGen_++;   // another pattern took over
     if (tried >= 0 && E_->tryingRing() < 0) tryGone_ = true;
@@ -906,7 +907,7 @@ void App::writeTakeMidi(const juce::File& wavFile, std::vector<TakeNote> notes, 
   auto segAt = [&](double at) -> const Seg& { size_t k = 0; while (k + 1 < segs.size() && segs[k + 1].time <= at) k++; return segs[k]; };
   auto tickAt = [&](double at){ const Seg& g = segAt(at); return (int64_t)std::llround(g.tick + (at - g.time) * g.bpm / 60 * P); };
   int nRings = 0; std::vector<std::string> names;
-  read([&](const Engine& E, const Sound&){ nRings = (int)E.rings.size(); for (int i = 0; i < nRings; i++) names.push_back(ringName(i, E.rings[(size_t)i]).toStdString()); });
+  read([&](const Engine& E, const Sound& S){ nRings = (int)E.rings.size(); for (int i = 0; i < nRings; i++) names.push_back(ringName(i, E.rings[(size_t)i], S).toStdString()); });
   std::vector<euclid::MidiTrack> trks((size_t)nRings);
   for (int i = 0; i < nRings; i++) trks[(size_t)i].name = names[(size_t)i];
   int64_t end = 0;
@@ -931,7 +932,8 @@ juce::File App::takesDir(){
 std::unique_ptr<ExportSource> App::exportSource(){
   cancelPreview();
   auto X = std::make_unique<ExportSource>(); X->json = currentJson().toStdString();
-  read([&](const Engine& E, const Sound& S){ X->E = E; X->rings = S.rings; X->kit = S.kit; X->fx = S.master.fx; X->dj = S.master.dj; X->keep = E.keepSeed >= 0; X->seed = X->keep ? (uint32_t)E.keepSeed : runSeed_ ? runSeed_ : (uint32_t)juce::Random::getSystemRandom().nextInt(); });
+  juce::StringArray called; std::array<bool, euclid::MAX_RINGS> alone{};
+  read([&](const Engine& E, const Sound& S){ for (int i = 0; i < (int)E.rings.size(); i++){ called.add(ringName(i, E.rings[(size_t)i], S)); alone[(size_t)i] = S.ownKitSound(i); } X->E = E; X->rings = S.rings; X->kit = S.kit; X->fx = S.master.fx; X->dj = S.master.dj; X->keep = E.keepSeed >= 0; X->seed = X->keep ? (uint32_t)E.keepSeed : runSeed_ ? runSeed_ : (uint32_t)juce::Random::getSystemRandom().nextInt(); });
   X->sr = sr_; X->name = patternName().isEmpty() ? juce::String("Euclid") : patternName(); X->dx7 = dx7Pack(); X->ud = ud_; X->loader = Sound::KitLoader(loadKit);
   for (auto& s : samples_) X->own.push_back({ s.buf, s.start, s.end }); X->aside = slotAside_; X->piece = hasPiece();
   for (int i = 0; i < SLOTS && i < (int)X->slots.size(); i++) X->slots[(size_t)i] = slotJson_[(size_t)i].toStdString();
@@ -939,8 +941,8 @@ std::unique_ptr<ExportSource> App::exportSource(){
     const auto& t = X->E.rings[(size_t)i]; const auto* s = i < (int)X->rings.size() ? &X->rings[(size_t)i] : nullptr; juce::String nm;
     if (t.role == "bass") nm = "Bass"; else if (t.role == "chord") nm = "Chords"; else if (t.role == "arp") nm = "Arp"; else if (t.role == "melody") nm = "Melody";
     else if (s && s->hasSyn) nm = s->syn.k == "beads" ? juce::String("Grains") : sounds::models(s->syn.k)[s->syn.m];
-    else if (s && s->custom) nm = "Sample"; else { static const char* D[4] = { "Kick", "Clap", "Hat", "Blip" }; nm = D[i % 4]; }
-    X->ringNames.push_back((nm.isEmpty() || !t.name.empty() ? ringName(i, t) : nm).toStdString());   // (your own name for it, before any of these)
+    else if (s && s->custom) nm = "Sample"; else nm = kitName(i, X->kit, alone[(size_t)i]);
+    X->ringNames.push_back((nm.isEmpty() || !t.name.empty() ? called[i] : nm).toStdString());   // (your own name for it, before any of these)
   }
   return X;
 }
@@ -1017,11 +1019,11 @@ juce::String App::placeOf(const juce::File& folder){
 }
 
 // ----- names -----
-juce::String App::ringName(int i, const euclid::Ring& t){ return t.name.empty() ? ownName(i, t.ch) : juce::String::fromUTF8(t.name.c_str()); }
+juce::String App::ringName(int i, const euclid::Ring& t, const Sound& S){ return t.name.empty() ? ownName(i, t, S) : juce::String::fromUTF8(t.name.c_str()); }
 void App::renameRing(int i, const juce::String& name){
-  juce::String was, own; read([&](const Engine& E, const Sound&){ if (i >= 0 && i < (int)E.rings.size()){ was = juce::String::fromUTF8(E.rings[(size_t)i].name.c_str()); own = ownName(i, E.rings[(size_t)i].ch); } });
+  juce::String was, own; read([&](const Engine& E, const Sound& S){ if (i >= 0 && i < (int)E.rings.size()){ was = juce::String::fromUTF8(E.rings[(size_t)i].name.c_str()); own = ownName(i, E.rings[(size_t)i], S); } });
   if (own.isEmpty()) return;
-  std::string to = Engine::cleanName(name.toStdString()); if (juce::String::fromUTF8(to.c_str()).equalsIgnoreCase(own)) to.clear();
+  std::string to = Engine::cleanName(name.toStdString()); if (i < 4 && juce::String::fromUTF8(to.c_str()).equalsIgnoreCase(own)) to.clear();   // (from the fifth ring on ours goes with the sound, and what was written stays)
   if (juce::String::fromUTF8(to.c_str()) != was) edit([i, to](Engine& E, Sound&){ E.setName(i, to); });
 }
 juce::String App::soundName(int i){
@@ -1029,35 +1031,43 @@ juce::String App::soundName(int i){
   juce::String nm; bool syn = false; read([&](const Engine&, const Sound& S){ if (i < (int)S.rings.size() && S.rings[(size_t)i].hasSyn){ const auto& y = S.rings[(size_t)i].syn; syn = true; if (y.k != "beads"){ const auto M = sounds::models(y.k); if (juce::isPositiveAndBelow((int)y.m, M.size())) nm = M[(int)y.m]; } else nm = "Grains"; } });
   return syn ? nm : sampleName(i);
 }
-juce::String App::ownName(int i, int ch){
-  static const char* fixed[4] = { "Kick", "Clap", "Hat", "Blip" };
-  static const char* chn[11] = { "Kick", "Snare", "Clap", "Hat 1", "Hat 2", "Perc 1", "Perc 2", "Synth 1", "Synth 2", "DX", "Sampler" };
-  if (i < 4) return fixed[i];
-  return ch >= 1 && ch <= 11 ? juce::String(chn[ch - 1]) : "CH " + juce::String(ch);
+juce::String App::kitName(int i, const std::string& kit, bool own){
+  static const char* fixed[4] = { "Kick", "Clap", "Hat", "Blip" }; static const char* yard[4] = { "Kick 2", "Static", "Metal", "Drone" };   // (Scrapyard's own for the sixth, seventh and eighth ring)
+  if (i < 4) return fixed[juce::jmax(0, i)];
+  if (own) return kit == "yard" && i < 8 ? juce::String(yard[i - 4]) : "Sound " + juce::String(i + 1);
+  return juce::String(fixed[i % 4]) + " " + juce::String(i / 4 + 1);
+}
+// a ring's channel says where its notes go, not what's heard: only a synth on one of the channels meant for them is called after it
+juce::String App::ownName(int i, const euclid::Ring& t, const Sound& S){
+  static const char* chn[4] = { "Synth 1", "Synth 2", "DX", "Sampler" }; const auto* r = i >= 4 && i < (int)S.rings.size() ? &S.rings[(size_t)i] : nullptr;
+  if (!r || (!r->hasSyn && !r->custom)) return kitName(i, S.kit, i >= 4 && S.ownKitSound(i));
+  if (!r->hasSyn) return t.ch == 11 ? juce::String(chn[3]) : "Sample " + juce::String(i + 1);
+  return t.ch >= 8 && t.ch <= 11 ? juce::String(chn[t.ch - 8]) : "Synth " + juce::String(i + 1);
 }
 juce::String App::modeWord(Mode m){
   switch (m){ case Mode::Grid: return "By hand"; case Mode::Stoch: return "Stochastic"; case Mode::Turing: return "Turing";
     case Mode::Map: return "Drum map"; case Mode::Life: return "Life"; case Mode::Reply: return "Reply"; case Mode::Chaos: return "Order to chaos"; default: return "Euclid"; }
 }
-juce::String App::srcName(const std::string& id, const Engine& E){
+juce::String App::srcName(const std::string& id, const Engine& E, const Sound* S){
   static const std::map<std::string, const char*> N = { {"lfo1", "LFO 1"}, {"lfo2", "LFO 2"}, {"env", "Envelope"}, {"t1", "Slopes 1"}, {"t2", "Slopes 2"},
     {"t3", "Slopes 3"}, {"t4", "Slopes 4"}, {"mx1", "Dice X1"}, {"mx2", "Dice X2"}, {"mx3", "Dice X3"}, {"mt", "Dice T"}, {"vel", "Velocity"},
     {"key", "Note"}, {"rnd", "Random"}, {"la", "Lane A"}, {"lb", "Lane B"}, {"m1", "Macro 1"}, {"m2", "Macro 2"}, {"m3", "Macro 3"}, {"m4", "Macro 4"},
     {"xy.x", "XY across"}, {"xy.y", "XY up"}, {"flow", "Flow"}, {"arc", "Arc"} };
   auto it = N.find(id); if (it != N.end()) return it->second;
-  auto ring = [&](int i){ return i >= 0 && i < (int)E.rings.size() ? ringName(i, E.rings[(size_t)i]) : juce::String("A removed ring"); };
+  auto ring = [&](int i){ return i < 0 || i >= (int)E.rings.size() ? juce::String("A removed ring") : S ? ringName(i, E.rings[(size_t)i], *S) : "Ring " + juce::String(i + 1); };
   if (id.rfind("hit:", 0) == 0) return ring(std::atoi(id.c_str() + 4)) + " hits";
   if (id.rfind("fol:", 0) == 0) return ring(std::atoi(id.c_str() + 4)) + " level";
+  if (id.size() == 3 && id.rfind("mo", 0) == 0) return "Automation";
   if (id.rfind("cc:", 0) == 0) return "CC " + juce::String(id.substr(3));
   return id;
 }
 juce::String App::destName(const std::string& id){
-  static const std::map<std::string, const char*> N = { {"s.ti", "Tone"}, {"s.co", "Shape"}, {"s.pt", "Pitch"}, {"s.m", "Model"}, {"s.sh", "Length"},
-    {"s.ha", "Body"}, {"s.dc", "Length"}, {"s.pc", "Gate colour"}, {"s.fa", "Env → FM"}, {"s.ta", "Env → Tone"}, {"s.ma", "Env → Shape"}, {"s.ax", "Aux mix"},
+  static const std::map<std::string, const char*> N = { {"s.ti", "Tone"}, {"s.co", "Shape"}, {"s.pt", "Pitch"}, {"s.m", "Model"}, {"s.sh", "Decay"},
+    {"s.ha", "Body"}, {"s.dc", "Decay"}, {"s.pc", "Gate colour"}, {"s.fa", "Env → FM"}, {"s.ta", "Env → Tone"}, {"s.ma", "Env → Shape"}, {"s.ax", "Aux mix"},
     {"s.acc", "Accent"}, {"s.tm", "Time"}, {"s.sz", "Size"}, {"s.sp", "Shape"}, {"s.dn", "Density"}, {"s.dw", "Grains"}, {"s.rv", "Reverb"},
-    {"s.bt", "Bits"}, {"s.rt", "Rate"}, {"s.aa", "AD attack"}, {"s.ad", "AD decay"}, {"s.af", "AD → FM"}, {"s.at", "AD → Tone"}, {"s.ac", "AD → Shape"}, {"s.dr", "Drift"}, {"s.sg", "Signature"},
+    {"s.bt", "Bits"}, {"s.rt", "Rate"}, {"s.aa", "AD attack"}, {"s.ad", "Env decay"}, {"s.af", "AD → FM"}, {"s.at", "AD → Tone"}, {"s.ac", "AD → Shape"}, {"s.dr", "Drift"}, {"s.sg", "Signature"},
     {"s.tr", "Time spread"}, {"s.zr", "Size spread"}, {"s.hr", "Shape spread"}, {"s.pr", "Pitch spread"},
-    {"k.pt", "Pitch"}, {"k.dc", "Length"}, {"k.st", "Start"}, {"q.k", "Hits"}, {"q.r", "Rotate"}, {"q.mx", "Map X"}, {"q.my", "Map Y"}, {"q.md", "Map density"},
+    {"k.pt", "Pitch"}, {"k.dc", "Decay"}, {"k.st", "Start"}, {"q.k", "Hits"}, {"q.r", "Rotate"}, {"q.mx", "Map X"}, {"q.my", "Map Y"}, {"q.md", "Map density"},
     {"q.ch", "Chance"}, {"q.vel", "Velocity"}, {"q.nt", "Note"}, {"q.oc", "Octave"}, {"q.rp", "Repeats"}, {"q.tm", "Timing"}, {"q.gl", "Gate length"},
     {"g.dj", "DJ filter"}, {"g.dfb", "Delay feedback"}, {"g.dtn", "Delay tone"}, {"g.dwb", "Delay wobble"}, {"g.dlv", "Delay out"}, {"g.rlv", "Reverb out"},
     {"a.lv", "Level"}, {"a.pan", "Pan"}, {"a.sd", "Delay send"}, {"a.sr", "Reverb send"}, {"a.sb", "Cloud send"} };
@@ -1088,14 +1098,14 @@ void App::pullView(){
   v.maxN = 1;
   for (int i = 0; i < (int)E.rings.size(); i++){
     const Ring& t = E.rings[i]; RingView& r = v.rings[(size_t)i];
-    r.name = ringName(i, t); r.n = t.n; r.m = t.mode; r.mode = modeWord(t.mode);
+    r.name = ringName(i, t, S); r.n = t.n; r.m = t.mode; r.mode = modeWord(t.mode);
     r.hits = 0;
     for (int j = 0; j < STEPS_MAX; j++){
       const bool on = stepOn(t, j);
       r.hit[(size_t)j] = on; if (on) r.hits++;
       r.lane[(size_t)j] = laneValue(t.cells[(size_t)j], lane);
     }
-    r.info = r.mode + juce::String(juce::CharPointer_UTF8(" \xc2\xb7 ")) + (t.mode == Mode::Reply ? juce::String("answers ") + (t.rp.src >= 0 && t.rp.src < (int)E.rings.size() ? ringName(t.rp.src, E.rings[(size_t)t.rp.src]) : juce::String()) : juce::String(r.hits) + "/" + juce::String(t.n));
+    r.info = r.mode + juce::String(juce::CharPointer_UTF8(" \xc2\xb7 ")) + (t.mode == Mode::Reply ? juce::String("answers ") + (t.rp.src >= 0 && t.rp.src < (int)E.rings.size() ? ringName(t.rp.src, E.rings[(size_t)t.rp.src], S) : juce::String()) : juce::String(r.hits) + "/" + juce::String(t.n));
     if (gs >= 0){
       const double spd = t.spd ? t.spd : 1; const int64_t k = (int64_t)std::floor(gs * spd + 1e-9);
       r.pos = k >= 0 ? (t.mode == Mode::Reply ? (int)(k % t.n) : E.ringPos(t, k)) : -1;

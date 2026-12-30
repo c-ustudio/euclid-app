@@ -89,6 +89,7 @@ LiveState& LiveBus::begin(Engine& E, double heard, double wall, bool playing){
   s.arc = (float)E.arcNow();
   auto glob = [&](const char* k, double d){ auto it = E.globals.find(k); return it == E.globals.end() ? d : it->second; };
   s.macro[0] = (float)glob("m1", 0); s.macro[1] = (float)glob("m2", 0); s.macro[2] = (float)glob("m3", 0); s.macro[3] = (float)glob("m4", 0);
+  s.macroMo = s.macroRec = 0; for (int k = 0; k < 4; k++){ s.macroNow[k] = playing ? (float)E.macroNow(k, heard) : s.macro[k]; if (E.motionOf(-1, k)) s.macroMo |= (uint8_t)(1u << k); if (E.motionHeld(-1, k)) s.macroRec |= (uint8_t)(1u << k); }
   s.x = (float)glob("xy.x", 0.5); s.y = (float)glob("xy.y", 0.5);
 
   const int nr = std::min((int)E.rings.size(), MAX_RINGS);
@@ -107,6 +108,7 @@ LiveState& LiveBus::begin(Engine& E, double heard, double wall, bool playing){
     }
     r.pat = pat; r.mine = mine; r.quiet = quiet; r.hits = hits;
     r.flags = (t.mute ? (uint32_t)LIVE_MUTE : 0u) | (t.solo ? (uint32_t)LIVE_SOLO : 0u) | (E.hushed(t) ? (uint32_t)LIVE_HUSHED : 0u) | (t.roll ? (uint32_t)LIVE_ROLL : 0u);
+    r.mo = r.moRec = 0; for (int l = 0; l < MOTION_LANES; l++){ if (E.motionOf(i, l)) r.mo |= (uint8_t)(1u << l); if (E.motionHeld(i, l)) r.moRec |= (uint8_t)(1u << l); }
     const double spd = t.spd > 0 ? t.spd : 1;
     r.rdur = (float)(sd / spd);
     if (g >= 0 && t.n > 0){

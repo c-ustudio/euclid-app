@@ -553,12 +553,16 @@ std::shared_ptr<const wa::Buffer> Sound::sampleOf(int i, double* start, double* 
 void Sound::modsToAll(const Engine& E){
   double at, beat, bpm; E.modClock(at, beat, bpm);
   static const std::string FOL[8] = { "fol:0", "fol:1", "fol:2", "fol:3", "fol:4", "fol:5", "fol:6", "fol:7" };
-  for (auto& x : rt_) for (ModRuntime* M : x->mods()){
+  static const std::string MAC[4] = { "m1", "m2", "m3", "m4" };
+  const double heard = now(); double mac[4]; for (int k = 0; k < 4; k++) mac[k] = E.macroNow(k, heard);
+  int ri = -1; for (auto& x : rt_){ ri++; for (ModRuntime* M : x->mods()){
     M->clock(bpm, at, beat);
     for (const auto& g : E.globals) M->setGlobal(g.first, g.second);
+    for (int k = 0; k < 4; k++) M->setGlobal(MAC[k], mac[k]);
+    for (int l = 0; l < MOTION_LANES; l++) if (M->hasMotion(l)) M->setMotion(l, E.motionNow(ri, l, heard));
     M->setGlobal("flow", E.flowOn ? 1 : 0);
     for (size_t j = 0; j < rt_.size() && j < 8; j++) M->setGlobal(FOL[j], rt_[j]->rack.level());
-  }
+  } }
   if (master.bpm != E.bpm){ master.bpm = E.bpm; master.apply(now()); }
   // masterMods(): routes into the master effects, from every ring that has them
   static const char* GD[6] = { "g.dj", "g.dfb", "g.dtn", "g.dwb", "g.dlv", "g.rlv" };

@@ -103,6 +103,8 @@ double Engine::modSrc(const Ring& t, const std::string& id, double now, double b
     return v;
   }
   if (id == "flow") return flowOn ? 1 : 0;
+  if (id.size() == 3 && id[0] == 'm' && id[1] == 'o') return motionStep((int)(&t - rings.data()), id[2] - '0', stepCount_ + (now - nextTime_) / stepDur());
+  if (id.size() == 2 && id[0] == 'm' && id[1] >= '1' && id[1] <= '4'){ auto m = globals.find(id); return clampd((m == globals.end() ? 0 : m->second) + motionStep(-1, id[1] - '1', stepCount_ + (now - nextTime_) / stepDur()), 0, 1); }
   auto g = globals.find(id); return g == globals.end() ? 0 : g->second;
 }
 
@@ -143,7 +145,7 @@ bool Engine::seqMods(int ri, double time, int s, double stepDur, int hi, std::ar
 namespace euclid {
 // ----- ModRuntime: MC.state() -----
 void ModRuntime::setMod(const ModState& m){
-  m_ = m; cr_.clear(); anyS_ = false;
+  m_ = m; cr_.clear(); anyS_ = false; moSlot_.fill(-1);
   for (const auto& r : m.routes) if (r.a && !r.x){
     CR c; c.i = (int)(&r - m.routes.data()); c.d = r.d; c.a = r.a; c.s = compile(r.s); if (!r.v.empty()){ c.v = compile(r.v); c.hasV = true; }
     const bool seq = r.d[0] == 'q', step = seq && (r.d == "q.k" || r.d == "q.r" || r.d == "q.ch" || startsWith(r.d, "q.m"));
@@ -161,7 +163,7 @@ ModRuntime::Src ModRuntime::compile(const std::string& id){
   else if (id == "mx1" || id == "mx2" || id == "mx3"){ s.kind = S_MX; s.arg = id[2] - '1'; }
   else if (id == "mt") s.kind = S_MT;
   else if (startsWith(id, "hit:")){ s.kind = S_HIT; s.arg = std::atoi(id.c_str() + 4); if (s.arg < 0 || s.arg >= MAX_RINGS) s.arg = -1; }
-  else { s.kind = S_G; s.arg = gslot(id); }
+  else { s.kind = S_G; s.arg = gslot(id); if (id.size() == 3 && id[0] == 'm' && id[1] == 'o' && id[2] >= '0' && id[2] < '0' + MOTION_LANES) moSlot_[(size_t)(id[2] - '0')] = s.arg; }
   return s;
 }
 void ModRuntime::hit(int ring, double at){

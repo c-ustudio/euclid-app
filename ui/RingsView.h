@@ -184,6 +184,7 @@ public:
   void evolved(int ring){ if (ring >= 0 && ring < euclid::MAX_RINGS){ evolvedAt_[(size_t)ring] = euclid::LiveBus::wallNow(); repaint(); } }   // Evolve changed this one: it flashes once in its colour
   float evolvedFlash(int ring) const { return evolvedAt(ring, euclid::LiveBus::wallNow()); }
   void flash();                                        // Keep that: a camera's flash over the rings, and what happened
+  juce::String keptWord = "KEPT AS STEPS"; float keptY = 30;   // (in the host's own word for it, and clear of what the host has up there)
   const euclid::LiveState& state() const { return st_; }
   // where things are (tests, and the host's own hints), at the zoom it's going to
   juce::Point<float> stepCentre(int ring, int step) const;

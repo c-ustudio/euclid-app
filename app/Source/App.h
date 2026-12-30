@@ -142,6 +142,8 @@ public:
   // mute and solo: heard at once, never a step for Undo, and nothing that puts a ring back as it was (a step undone, a tile or a wave let go)
   // takes them back with it: an S held while a fader moves would come back on its own
   void quiet(const std::function<void(std::vector<euclid::Ring>&)>& f);
+  // AUTOMATE lit: a hand on a control writes what it does in the block, while it plays (core.h: motion; Widgets.h: Writes)
+  bool recMoves = false; int moveBars = 4;        // how long a new line is
   void gesture();                                 // a drag starts: one undo step for all of it
   bool canUndo() const { return !undo_.empty(); }
   int undoDepth() const { return (int)undo_.size(); }
@@ -364,12 +366,13 @@ public:
   uint32_t oscSent() const;                       // messages sent so far (the dialog shows it's alive)
 
   // names the web app uses
-  static juce::String ringName(int i, const euclid::Ring& t);   // the user's name for it, or ours
-  static juce::String ownName(int i, int ch);     // ours: by its place and its channel
+  static juce::String ringName(int i, const euclid::Ring& t, const Sound& S);   // the user's name for it, or ours
+  static juce::String ownName(int i, const euclid::Ring& t, const Sound& S);    // ours: the first four by their place, the others by what's heard on them
+  static juce::String kitName(int i, const std::string& kit, bool own);         // the kit's sound on that ring (own: the kit has one for it alone; else one of the four again)
   void renameRing(int i, const juce::String& name); // (empty, or ours: ours again) one Undo
   juce::String soundName(int i);                  // what sounds on it: your recording's name, or its model's; none for the kit
   static juce::String modeWord(euclid::Mode m);
-  static juce::String srcName(const std::string& id, const Engine& E);
+  static juce::String srcName(const std::string& id, const Engine& E, const Sound* S = nullptr);
   static juce::String destName(const std::string& id);
 
   // where the sound goes and how much room it has there (MENU, Audio settings: AudioPage). A choice is heard at once and kept

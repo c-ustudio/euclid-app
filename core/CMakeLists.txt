@@ -4,7 +4,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # the core: no dependencies beyond the bundled JSON header (nlohmann/json, MIT)
-add_library(euclid_core STATIC src/engine.cpp src/state.cpp src/save.cpp src/host.cpp src/mod.cpp src/gen.cpp src/edit.cpp src/live.cpp src/parts.cpp)
+add_library(euclid_core STATIC src/engine.cpp src/state.cpp src/save.cpp src/host.cpp src/mod.cpp src/gen.cpp src/edit.cpp src/live.cpp src/parts.cpp src/motion.cpp)
 target_include_directories(euclid_core PUBLIC include)
 if (MSVC)
   target_compile_options(euclid_core PRIVATE /W4 /fp:precise)

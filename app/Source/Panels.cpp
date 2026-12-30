@@ -54,14 +54,14 @@ Param masterP(String label, double lo, double hi, double def, double step, std::
   return p;
 }
 Param globalP(String label, std::string key){
-  Param p; p.label = std::move(label); p.lo = 0; p.hi = 1; p.def = 0;
+  Param p; p.label = std::move(label); p.lo = 0; p.hi = 1; p.def = 0; if (key.size() == 2 && key[0] == 'm' && key[1] >= '1' && key[1] <= '4') p.macro = key[1] - '1';
   p.get = [key](const Engine& E, const Sound&){ auto it = E.globals.find(key); return it == E.globals.end() ? 0.0 : it->second; };
   p.set = [key](Engine& E, Sound&, double v){ E.globals[key] = v; };
   p.fmt = [](double v){ return String((int)std::round(v * 100)) + "%"; };
   return p;
 }
 String pct(double v){ return String((int)std::round(v * 100)) + "%"; }
-// DUCK: another ring's hits push this one down
+// SIDECHAIN: another ring's hits push this one down
 int duckBy(const Engine& E, const Sound& S, int ring){
   const int n = (int)E.rings.size(); if (ring < 0 || ring >= (int)S.rings.size() || n < 2) return -1;
   const int by = S.rings[(size_t)ring].dkBy; return by >= 0 && by < n && by != ring ? by : ring == 0 ? 1 : 0;
@@ -478,12 +478,12 @@ void RhythmPage::build(){
     col.add(std::make_unique<Tools>(), 40);
     int mode = 0; App::get().read([&](const Engine& E, const Sound&){ if (const Ring* t = selRing(E)) mode = (int)t->mode; });
     if (mode == (int)Mode::Stoch || mode == (int)Mode::Turing || mode == (int)Mode::Map || mode == (int)Mode::Life || mode == (int)Mode::Chaos){
-      auto k = std::make_unique<Btn>("KEEP BY HAND (WHAT IT PLAYS NOW BECOMES ITS STEPS)"); k->fontSize = 11;
+      auto k = std::make_unique<Btn>("TURN INTO STEPS (WHAT IT PLAYS NOW)"); k->fontSize = 11;
       k->onClick = []{ const int i = App::get().sel; App::get().edit([i](Engine& E, Sound&){ if (i < (int)E.rings.size()) E.keepAsGrid(i); }); };
       col.add(std::move(k), 40);
     }
     if (mode != (int)Mode::Reply){   // what it just played, chance and Improvise and humanise and all
-      auto k = std::make_unique<Btn>("KEEP THAT (WHAT IT JUST PLAYED BECOMES ITS STEPS)"); k->fontSize = 11;
+      auto k = std::make_unique<Btn>("CAPTURE (WHAT IT JUST PLAYED BECOMES ITS STEPS)"); k->fontSize = 11;
       k->onClick = []{ const int i = App::get().sel; const double h = App::get().heardNow(); App::get().edit([i, h](Engine& E, Sound&){ E.keepThat(i, h); }); };
       col.add(std::move(k), 40);
     }
@@ -626,7 +626,7 @@ String SoundPage::keyOf(const Engine& E, const Sound& S) const {
   if (r && r->hasSyn && r->syn.k == "plaits") k << "|m" << (int)r->syn.m << "|u" << App::get().userFileCount();
   if (r && r->custom) k << "|c" << (juce::pointer_sized_int)r->buffer.get();
   k << "|k" << App::get().sampleKept(App::get().sel);
-  for (int i = 0; i < (int)E.rings.size(); i++) k << "|" << App::ringName(i, E.rings[(size_t)i]);   // (DUCK's BY names them)
+  for (int i = 0; i < (int)E.rings.size(); i++) k << "|" << App::ringName(i, E.rings[(size_t)i], S);   // (SIDECHAIN's SOURCE names them)
   return k;
 }
 SoundPage::SoundPage(){
@@ -744,7 +744,7 @@ void SoundPage::build(){
       loadRow(wt ? "LOAD A WAVETABLE (.WAV: SERUM, VITAL, WAVEEDIT, ONE CYCLE)" : "TURN A PICTURE INTO A TERRAIN", wt ? 3 : 4, wt ? "*.wav;*.aif;*.aiff;*.flac" : "*.png;*.jpg;*.jpeg");
     }
     bar(synP("Tone", 0, 1, 0.4, 0.01, &SynthSettings::ti, pct)); bar(synP("Shape", 0, 1, 0.5, 0.01, &SynthSettings::mo, pct));
-    bar(synP("Body", 0, 1, 0.5, 0.01, &SynthSettings::ha, pct)); bar(synP("Length", 0, 1, 0.5, 0.01, &SynthSettings::pd, pct));
+    bar(synP("Body", 0, 1, 0.5, 0.01, &SynthSettings::ha, pct)); bar(synP("Decay", 0, 1, 0.5, 0.01, &SynthSettings::pd, pct));
     bar(synP("Gate colour", 0, 1, 0.5, 0.01, &SynthSettings::pc, pct));
     bar(synP(juce::String(juce::CharPointer_UTF8("Env \xe2\x86\x92 Tone")), -1, 1, 0, 0.01, &SynthSettings::ta, pct)); bar(synP(juce::String(juce::CharPointer_UTF8("Env \xe2\x86\x92 FM")), -1, 1, 0, 0.01, &SynthSettings::fa, pct)); bar(synP(juce::String(juce::CharPointer_UTF8("Env \xe2\x86\x92 Shape")), -1, 1, 0, 0.01, &SynthSettings::ma, pct));
     bar(soundP("Octave", -2, 2, 0, 1, [](const RingSound& r){ return r.syn.oc; }, [](RingSound& r, double v){ r.syn.oc = (int)v; }));
@@ -752,8 +752,8 @@ void SoundPage::build(){
     col.add(std::make_unique<Choice>("Model", sounds::models("braids"), [](const Engine&, const Sound& S){ const RingSound* r = selSound(S); return r ? (int)r->syn.m : 0; },
       [](Engine&, Sound& S, int v){ if (RingSound* r = selSound(S)) r->syn.m = v; hearSoon(); }), 40);
     bar(synP("Tone", 0, 1, 0.4, 0.01, &SynthSettings::ti, pct)); bar(synP("Shape", 0, 1, 0.4, 0.01, &SynthSettings::co, pct));
-    bar(synP("Length", 0, 1, 0.3, 0.01, &SynthSettings::sh, pct));
-    bar(soundP("AD decay", 0, 15, 7, 1, [](const RingSound& r){ return r.syn.ad; }, [](RingSound& r, double v){ r.syn.ad = (int)v; }).to("s.ad", 15, true));
+    bar(synP("Decay", 0, 1, 0.3, 0.01, &SynthSettings::sh, pct));
+    bar(soundP("Env decay", 0, 15, 7, 1, [](const RingSound& r){ return r.syn.ad; }, [](RingSound& r, double v){ r.syn.ad = (int)v; }).to("s.ad", 15, true));
     bar(soundP("Octave", -2, 2, 0, 1, [](const RingSound& r){ return r.syn.oc; }, [](RingSound& r, double v){ r.syn.oc = (int)v; }));
   } else {
     col.add(std::make_unique<Choice>("Bank", sounds::models("beads"), [](const Engine&, const Sound& S){ const RingSound* r = selSound(S); return r ? (int)r->syn.m : 0; },
@@ -792,14 +792,14 @@ void SoundPage::build(){
   }
   col.heading("Level and sends");
   bar(soundP("Level", 0, 1.5, 1, 0.01, [](const RingSound& r){ return r.vol; }, [](RingSound& r, double v){ r.vol = v; }, pct).to("a.lv", 1.5 / 0.8));
-  {   // DUCK: down at each hit of another ring
+  {   // SIDECHAIN: down at each hit of another ring
     const int me = App::get().sel; StringArray names; std::vector<int> ids;
     for (int i = 0; i < (int)App::get().view.rings.size(); i++) if (i != me){ names.add(App::get().view.rings[(size_t)i].name); ids.push_back(i); }
     if (!ids.empty()){
-      bar(duckP("Duck"));
-      col.add(std::make_unique<Choice>("By", names, [me, ids](const Engine& E, const Sound& S){ if (!ducked(E, S, me)) return -1; const int by = duckBy(E, S, me); for (int k = 0; k < (int)ids.size(); k++) if (ids[(size_t)k] == by) return k; return -1; },
+      bar(duckP("Sidechain"));
+      col.add(std::make_unique<Choice>("Source", names, [me, ids](const Engine& E, const Sound& S){ if (!ducked(E, S, me)) return -1; const int by = duckBy(E, S, me); for (int k = 0; k < (int)ids.size(); k++) if (ids[(size_t)k] == by) return k; return -1; },
         [me, ids](Engine& E, Sound& S, int v){ if (v >= 0 && v < (int)ids.size()) duckFrom(E, S, me, ids[(size_t)v]); }), 40);
-      bar(duckBackP("Comes back"));
+      bar(duckBackP("Release"));
     }
   }
   bar(soundP("Pan", -1, 1, 0, 0.01, [](const RingSound& r){ return r.pan; }, [](RingSound& r, double v){ r.pan = v; }, [](double v){ return std::abs(v) < 0.005 ? String("C") : (v < 0 ? "L" : "R") + String((int)std::round(std::abs(v) * 100)); }).to("a.pan", 2));
@@ -893,8 +893,8 @@ void HarmonyPage::build(){
 
 // ---------------------------------------------------------------------------------------------------------------
 // Mod
-void RouteList::pull(const Engine& E, const Sound&){
-  std::vector<R> n; if (const Ring* t = selRing(E)) for (auto& r : t->mod.routes) n.push_back({ App::srcName(r.s, E) + (r.v.empty() ? String() : juce::String(juce::CharPointer_UTF8(" \xc3\x97 ")) + App::srcName(r.v, E)), App::destName(r.d), r.a, r.x });
+void RouteList::pull(const Engine& E, const Sound& S){
+  std::vector<R> n; if (const Ring* t = selRing(E)) for (auto& r : t->mod.routes) n.push_back({ App::srcName(r.s, E, &S) + (r.v.empty() ? String() : juce::String(juce::CharPointer_UTF8(" \xc3\x97 ")) + App::srcName(r.v, E, &S)), App::destName(r.d), r.a, r.x });
   bool same = n.size() == rows_.size();
   for (size_t i = 0; same && i < n.size(); i++) same = n[i].s == rows_[i].s && n[i].d == rows_[i].d && n[i].a == rows_[i].a && n[i].x == rows_[i].x;
   if (!same){ const bool resize = n.size() != rows_.size(); rows_ = std::move(n); dirty_ = true; if (resize && onSize){ SafePointer<RouteList> self(this); MessageManager::callAsync([self]{ if (self && self->onSize) self->onSize(); }); } }   // (the page may be gone by then)
@@ -1010,10 +1010,10 @@ ModPage::ModPage(){
   addAndMakeVisible(*w1); addAndMakeVisible(*r1);
   for (int k = 0; k < 4; k++){ m[(size_t)k] = std::make_unique<Fader>(globalP("M" + String(k + 1), "m" + std::to_string(k + 1))); addAndMakeVisible(*m[(size_t)k]); }
 }
-void ModPage::pull(const Engine& E, const Sound&){
+void ModPage::pull(const Engine& E, const Sound& S){
   const Ring* t = selRing(E); if (!t) return;
   auto rate = [](double r){ for (int k = 0; k < 10; k++) if (r == RATES[k]){ static const char* N[] = { "32 bars", "16 bars", "8 bars", "4 bars", "2 bars", "1 bar", "1/2", "1/4", "1/8", "1/16" }; return String(N[k]); } return String(r / 4, 2) + " bars"; };
-  const String nr = App::ringName(App::get().sel, *t), l1 = rate(t->mod.lfo[0].r), td = String(t->mod.td.m) + juce::String(juce::CharPointer_UTF8(" \xc2\xb7 ")) + rate(t->mod.td.r);
+  const String nr = App::ringName(App::get().sel, *t, S), l1 = rate(t->mod.lfo[0].r), td = String(t->mod.td.m) + juce::String(juce::CharPointer_UTF8(" \xc2\xb7 ")) + rate(t->mod.td.r);
   if (nr != ring_ || l1 != lfo1_ || td != tides_ || l1w_ != String(t->mod.lfo[0].w)){ ring_ = nr; lfo1_ = l1; tides_ = td; l1w_ = t->mod.lfo[0].w; tdm_ = t->mod.td.m; col_ = look::ring(App::get().sel); dirty_ = true; }
 }
 void ModPage::resized(){
@@ -1137,7 +1137,7 @@ static String nameOfSound(int ring){ const String s = String::fromUTF8(euclid::E
 PopupMenu ringNameMenu(int ring){
   auto& A = App::get(); const auto& N = ringNames(); PopupMenu m; if (!isPositiveAndBelow(ring, (int)A.view.rings.size())) return m;
   const String now = A.view.rings[(size_t)ring].name, snd = nameOfSound(ring); String own; bool mine = false;
-  A.read([&](const Engine& E, const Sound&){ own = App::ownName(ring, E.rings[(size_t)ring].ch); mine = !E.rings[(size_t)ring].name.empty(); });
+  A.read([&](const Engine& E, const Sound& S){ own = App::ownName(ring, E.rings[(size_t)ring], S); mine = !E.rings[(size_t)ring].name.empty(); });
   m.addSectionHeader(now.toUpperCase()); m.addItem(1, "Write a name...");
   if (snd.isNotEmpty()) m.addItem(2, snd, true, snd == now);
   if (mine) m.addItem(3, own + ", as it was");
@@ -1460,22 +1460,43 @@ int Pads::padAt(Point<int> p) const {
   const int c = p.x / (pw + 8), r = p.y / (ph + 8), i = r * cols + c;
   return c < cols && i < n && p.x % (pw + 8) < pw && p.y % (ph + 8) < ph ? i : -1;
 }
+Rectangle<int> Pads::box(int i) const {
+  const int n = (int)App::get().view.rings.size(), rows = jmax(1, (n + cols - 1) / jmax(1, cols)), ph = jmin(84, (getHeight() - (rows - 1) * 8) / rows), pw = (getWidth() - (cols - 1) * 8) / cols;
+  return { (i % cols) * (pw + 8), (i / cols) * (ph + 8), pw, ph };
+}
+Font Pads::font(int h) const { return look::mono(h < 70 ? 13.f : 15.f, true); }
+int Pads::margin() const {   // (nearer the edge, all of them, before a name needs two lines)
+  const auto b = box(0); const Font f = font(b.getHeight()); for (auto& r : App::get().view.rings) if (GlyphArrangement::getStringWidth(f, r.name) > (float)(b.getWidth() - 24)) return 8; return 12;
+}
+static Rectangle<float> padName(Rectangle<int> b, int in){ return b.withTrimmedTop(5).withTrimmedBottom(24).reduced(in, 0).toFloat(); }   // (two lines of it: from the level's bar down to the word under it)
+String Pads::line(int i) const {
+  const auto& R = App::get().view.rings; const RingView& r = R[(size_t)i]; if (r.roll) return "roll"; if (r.mute) return "muted"; if (r.solo) return "solo";
+  const Font f = look::mono(11); const float room = (float)(box(0).getWidth() - 2 * margin()); auto fits = [&](const String& s){ return GlyphArrangement::getStringWidth(f, s) <= room; };
+  if (fits(String::repeatedString("0", 22)) && (r.m != Mode::Reply || fits(r.info))) return r.info;   // (room for the longest of them, "Order to chaos" with its hits: there it's the whole of it)
+  if (r.m == Mode::Reply) return "reply";
+  bool wide = true; for (auto& o : R) wide = wide && fits(String(o.hits) + " / " + String(o.n)); return String(r.hits) + (wide ? " / " : "/") + String(r.n);   // (all of them alike)
+}
+bool Pads::whole(int i) const {
+  const auto b = box(i); const int in = margin(); const Font f = font(b.getHeight()); const String& s = App::get().view.rings[(size_t)i].name; const auto a = padName(b, in);
+  if (GlyphArrangement::getStringWidth(look::mono(11), line(i)) > a.getWidth()) return false;
+  if (GlyphArrangement::getStringWidth(f, s) <= a.getWidth()) return true;
+  const auto N = fitName(f, s, a); return !N.cut && NameFit::LINE * (float)N.lines.size() <= a.getHeight() + 0.5f;
+}
 void Pads::paint(Graphics& g){
   const View& v = App::get().view; const int n = (int)v.rings.size(); const int rows = (n + cols - 1) / jmax(1, cols);
   if (!rows) return;
-  const int ph = jmin(84, (getHeight() - (rows - 1) * 8) / rows), pw = (getWidth() - (cols - 1) * 8) / cols;
+  const int ph = box(0).getHeight(), in = margin();
   for (int i = 0; i < n; i++){
-    const RingView& r = v.rings[(size_t)i]; const Colour rc = look::ring(i);
-    Rectangle<int> b((i % cols) * (pw + 8), (i / cols) * (ph + 8), pw, ph);
+    const RingView& r = v.rings[(size_t)i]; const Colour rc = look::ring(i); const auto b = box(i);
     g.setColour(r.hushed ? look::panel : look::card); g.fillRect(b);
     if (r.solo){ g.setColour(rc.withAlpha(0.16f)); g.fillRect(b); }
     g.setColour(r.hushed ? look::line : rc); g.drawRect(b, r.solo ? 2 : 1);
     if (!r.hushed){ g.setColour(rc); g.fillRect((float)b.getX(), (float)b.getY(), b.getWidth() * jmin(1.f, r.level * 1.4f), 4.f); }
-    auto t = b.reduced(12, 8);
-    g.setColour(r.hushed ? look::dim : look::text); g.setFont(look::mono(ph < 70 ? 13.f : 15.f, true));
-    g.drawText(r.name, t.withTrimmedBottom(ph < 70 ? 16 : 18), Justification::bottomLeft, true);
+    auto t = b.reduced(in, 8); const Font f = font(ph);
+    g.setColour(r.hushed ? look::dim : look::text); g.setFont(f);
+    if (GlyphArrangement::getStringWidth(f, r.name) <= (float)t.getWidth()) g.drawText(r.name, t.withTrimmedBottom(ph < 70 ? 16 : 18), Justification::bottomLeft, true); else drawName(g, r.name, padName(b, in));
     g.setColour(look::dim); g.setFont(look::mono(11));
-    g.drawText(r.roll ? String("roll") : r.mute ? String("muted") : r.solo ? String("solo") : r.info, t.withTrimmedTop(t.getHeight() - 16), Justification::bottomLeft, true);
+    g.drawText(line(i), t.withTrimmedTop(t.getHeight() - 16), Justification::bottomLeft, true);
   }
 }
 void Pads::mouseDown(const MouseEvent& e){ down_ = padAt(e.getPosition()); held_ = false; if (down_ >= 0) startTimer(380); }
@@ -1548,12 +1569,13 @@ void Perform::tick(){
   back.dimmed = v.randomDepth == 0; back.text = v.randomDepth ? "BACK " + String(v.randomDepth) : String("BACK");
   trBtn.setVisible(v.transpose != 0);
   if (v.transpose) trBtn.text = "TRANSPOSE " + String(v.transpose > 0 ? "+" : "") + String(v.transpose) + "  x";
-  keep.setActive(v.runKept); keep.text = v.runKept ? "RUN KEPT" : phone ? String("KEEP RUN") : String("KEEP THIS RUN"); keep.dimmed = !v.runKept && v.runSeed == 0;
-  acc.text = phone ? "ACC 0" : "ACC RESET";
+  keep.setActive(v.runKept); keep.text = v.runKept ? "RUN LOCKED" : "LOCK RUN"; keep.dimmed = !v.runKept && v.runSeed == 0;
   String sig; auto& A = App::get(); for (int i = 0; i < 8; i++) sig << (A.slotUsed(i) ? "1" : "0"); sig << v.curSlot << "|" << v.pendingSlot;
   if (sig != slotSig_){ slotSig_ = sig;
     for (int i = 0; i < 8; i++){ auto& b = *slot[(size_t)i]; b.dimmed = !A.slotUsed(i); b.setActive(i == v.curSlot || i == v.pendingSlot); b.sub = i == v.pendingSlot ? String("next") : String(); b.repaint(); } }
 }
+static int keyWidth(const char* word){ return 14 + roundToInt(GlyphArrangement::getStringWidth(look::mono(12, true), word)); }
+bool Perform::twoRows(int width){ return width - 24 < keyWidth("ACCUMULATE") + 3 * (8 + keyWidth("RUN LOCKED")); }
 void Perform::resized(){
   auto r = getLocalBounds();
   if (!phone){
@@ -1577,7 +1599,7 @@ void Perform::resized(){
     auto br = right.removeFromBottom(48); rnd.setBounds(br.removeFromLeft(br.getWidth() / 2 - 4)); back.setBounds(br.withTrimmedLeft(8));
     right.removeFromBottom(8); { auto kr = right.removeFromBottom(40); keep.setBounds(kr.removeFromLeft(kr.getWidth() / 2 - 4)); acc.setBounds(kr.withTrimmedLeft(8)); }
     rnd.setVisible(true); back.setVisible(true);
-    trBtn.setBounds(xy.getBounds().removeFromTop(36).removeFromRight(200).translated(-12, 52));
+    trBtn.setBounds(xy.getBounds().removeFromTop(36).removeFromRight(200).translated(-12, 52)); acc.text = "RESET ACCUMULATE";
   } else {
     r.reduce(12, 10);
     const int n = jmax(1, (int)App::get().view.rings.size()); pads.cols = jmin(4, n);
@@ -1594,9 +1616,10 @@ void Perform::resized(){
     auto b2 = r.removeFromBottom(48); r.removeFromBottom(8); letters.setBounds(r.removeFromBottom(PartStrip::H)); r.removeFromBottom(10);
     const int w = (b2.getWidth() - 24) / 4;
     { int x = b2.getX(); for (auto* b : { &flow, &fill, &freeze, &roll }){ b->setBounds(x, b2.getY(), w, 48); x += w + 8; } }
-    auto b3 = r.removeFromBottom(44); r.removeFromBottom(8);
-    { const int w4 = (b3.getWidth() - 24) / 4; rnd.setBounds(b3.getX(), b3.getY(), w4, 44); back.setBounds(b3.getX() + w4 + 8, b3.getY(), w4, 44);
-      keep.setBounds(b3.getX() + 2 * (w4 + 8), b3.getY(), w4, 44); acc.setBounds(b3.getX() + 3 * (w4 + 8), b3.getY(), b3.getWidth() - 3 * (w4 + 8), 44); }
+    auto place = [](Rectangle<int> q, std::initializer_list<Btn*> k){ const int n = (int)k.size(), w = (q.getWidth() - 8 * (n - 1)) / n; int x = q.getX(); for (auto* b : k){ b->setBounds(x, q.getY(), w, q.getHeight()); x += w + 8; } };
+    auto b3 = r.removeFromBottom(44); r.removeFromBottom(8); acc.text = "RESET\nACCUMULATE";
+    if (twoRows(getWidth())){ place(b3, { &keep, &acc }); if (acc.getWidth() >= keyWidth("RESET ACCUMULATE")) acc.text = "RESET ACCUMULATE"; place(r.removeFromBottom(44), { &rnd, &back }); r.removeFromBottom(8); }
+    else { acc.setBounds(b3.removeFromRight(jmax((b3.getWidth() - 24) / 4, keyWidth("ACCUMULATE")))); b3.removeFromRight(8); place(b3, { &rnd, &back, &keep }); }   // (the longest word of the four, whole)
     rnd.setVisible(true); back.setVisible(true);
     xy.setBounds(r);
     trBtn.setBounds(r.getRight() - 190, r.getY() + 52, 178, 36);
@@ -1821,7 +1844,7 @@ StepEditor::StepEditor(int ring, int step) : i_(ring), j_(step){
   col.add(cellP("Lane B", -1, 100, -1, 1, [](const Cell& c){ return c.mb < 0 ? -1.0 : jlimit(0.0, 100.0, std::round(c.mb * 100)); }, [](Cell& c, double v){ c.mb = v < 0 ? -1 : v / 100; }, offPct, false), 44);
   bool syn = false; App::get().read([&](const Engine&, const Sound& S){ syn = i < (int)S.rings.size() && S.rings[(size_t)i].hasSyn; });
   if (syn){
-    static const char* PL[5] = { "Tone", "Shape", "Body", "Length", "Model" };
+    static const char* PL[5] = { "Tone", "Shape", "Body", "Decay", "Model" };
     for (int k = 0; k < 5; k++)
       col.add(cellP(PL[k], -1, 100, -1, 1, [k](const Cell& c){ return c.pl[(size_t)k] < 0 ? -1.0 : jlimit(0.0, 100.0, std::round(c.pl[(size_t)k] * 100)); },
         [k](Cell& c, double v){ c.pl[(size_t)k] = v < 0 ? -1 : v / 100; }, offPct, false), 44);

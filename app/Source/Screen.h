@@ -27,6 +27,8 @@ public:
   explicit HwKey(juce::String t = {}, Kind k = Key) : text(std::move(t)), kind(k){}
   juce::String text, sub; bool subLight = true;      // (text in two lines: a line break in it; sub: a take's time, with its red light)
   Kind kind;
+  bool armed = false, wasArmed = false;               // PLAY: AUTOMATE is lit
+  bool moved = false;                                 // a macro's key: this part has moves of it
   bool active = false, queued = false, led = false;   // led: a pad with a lamp
   juce::Colour dot;                                   // a ring's colour beside the label
   float fontSize = 11;
@@ -89,6 +91,7 @@ public:
   FaderBank();
   int active = 0;                                    // 0 Tension, 1..4 the macros
   std::function<void(int macro, bool down)> onTouch; // a macro (0..3) taken in hand, or let go
+  std::function<void(int macro)> onAgain;            // the lit key tapped again: its line
   void setActive(int k);
   HwFader& fader(int k){ return *f_[(size_t)k]; }
   HwKey& key(int k){ return k_[(size_t)k]; }
@@ -172,7 +175,7 @@ public:
   bool phone = false;
   bool keys = false;                                 // a phone: just the four keys in a row (Fill, Deja vu, Keep, Random)
   std::function<void()> onMore;                      // a phone: all of Perform
-  std::function<void(int)> onKeep;                   // KEEP kept that many rings
+  std::function<void(int)> onKeep;                   // CAPTURE took that many rings
   std::function<void(const juce::String&, juce::Rectangle<int>)> onSay;   // a short line over that key (in the deck); none: it goes in a moment
   void paint(juce::Graphics&) override;
   void resized() override;
@@ -182,7 +185,7 @@ private:
   HwKey back{ "BACK", HwKey::Scene }, evolve{ "EVOLVE", HwKey::Scene };
   HwKey rec{ "REC", HwKey::Scene }, more{ "MORE", HwKey::Scene };
   HwKey fill{ "FILL", HwKey::Pad }, flow{ "FLOW", HwKey::Pad }, freeze{ "FREEZE", HwKey::Pad }, rnd{ "RANDOM", HwKey::Pad };
-  HwKey deja{ juce::String(juce::CharPointer_UTF8("D\xc3\x89J\xc3\x80 VU")), HwKey::Pad }, keep{ "KEEP", HwKey::Pad };
+  HwKey deja{ juce::String(juce::CharPointer_UTF8("D\xc3\x89J\xc3\x80 VU")), HwKey::Pad }, keep{ "CAPTURE", HwKey::Pad };
   std::unique_ptr<HwFader> tension, dj;
   juce::Rectangle<int> capPerform_;
   double deja0_ = 0;
@@ -210,7 +213,7 @@ public:
 private:
   int down_ = -1; bool rolled_ = false; double holdT0_ = 0;
   void timerCallback() override;
-  std::vector<App::ChordAt> chords_; int forBar_ = -999, forRun_ = -1; double step_ = -1; juce::uint32 lastAsk_ = 0;
+  std::vector<App::ChordAt> chords_; int forBar_ = -999; juce::uint32 forGen_ = 0; double step_ = -1; juce::uint32 lastAsk_ = 0;
   float x_ = 0.5f, y_ = 0.5f; bool xyDrag_ = false;
   juce::Rectangle<float> xyArea() const;
   void xyAt(juce::Point<float> p);
@@ -293,6 +296,20 @@ public:
 private:
   int at(juce::Point<int> p) const { return half(-1).contains(p) ? -1 : half(1).contains(p) ? 1 : 0; }
   int n_ = 0, down_ = 0;
+};
+// AUTOMATE: lit, what a hand does to a control while it plays is written in the block (Widgets.h: Writes). At the glass's top right, across from how many
+// rings there are; with a ring open beside its M, the lamp alone
+class MovesKey : public juce::Component {
+public:
+  static constexpr int W = 100, H = 32, SMALL = 38;    // as it's drawn; a finger has 6 more round it
+  std::function<void()> onTap;
+  void put(juce::Rectangle<int> face, bool on, bool playing, bool writing);
+  juce::Rectangle<int> face() const { return getLocalBounds().reduced(6); }
+  void paint(juce::Graphics&) override;
+  void mouseDown(const juce::MouseEvent&) override { down_ = true; repaint(); }
+  void mouseUp(const juce::MouseEvent& e) override { down_ = false; repaint(); if (getLocalBounds().contains(e.getPosition()) && onTap) onTap(); }
+private:
+  bool on_ = false, playing_ = false, writing_ = false, down_ = false;
 };
 // between them, in a few words, why the ring is quiet: MUTED, or whose solo it is (tapped: no more solos)
 class QuietWhy : public juce::Component {
@@ -410,8 +427,8 @@ private:
   rows::Rows rows_; std::vector<std::vector<std::vector<int>>> pages_;   // page, line, rows on it
   std::array<int, 8> at_{};
   HwKey* keep_ = nullptr;
-  bool built_ = false; juce::String sig_;
-  bool reply_ = false; juce::uint32 saidAt_ = 0;     // an answering ring (nothing of its own to keep); when KEEP said why not
+  bool built_ = false; juce::String sig_, part_; juce::uint32 loads_ = 0;
+  bool reply_ = false; juce::uint32 saidAt_ = 0;     // an answering ring (nothing of its own to keep); when CAPTURE said why not
   juce::Rectangle<int> title_;
   size_t slot() const { return editing() ? 7 : lane >= 0 ? 6 : (size_t)face; }
   std::array<HwKey*, 5> head(){ return { &onOff, &prev, &next, &more, &done }; }
@@ -425,7 +442,8 @@ juce::AlertWindow* makeOscDialog(bool low = false);                // Menu > OSC
 
 class WaveView;                                      // the glass as the ring's sound (WaveView.h)
 
-class Screen : public juce::Component, public Watcher {
+class LineView;
+class Screen : public juce::Component, public Watcher, public LineHost {
 public:
   Screen();
   ~Screen() override;
@@ -466,10 +484,13 @@ public:
   HwKey more{ "" }, pageDone{ "DONE" };
   // M and S of the ring in hand, and why it's quiet: over the glass, the same place whatever is open under it. A tap stays, a hold (over 0.3 s)
   // lasts as long as the finger; either way it's heard as the finger lands
-  QuietKey quietM{ false }, quietS{ true }; QuietWhy quietWhy; MoreMoves moreMoves; RingCount count; Hint hint;
+  QuietKey quietM{ false }, quietS{ true }; QuietWhy quietWhy; MoreMoves moreMoves; RingCount count; MovesKey movesKey; Hint hint;
   static constexpr juce::uint32 HOLD_MS = 300;
   static void touchesLost(int index = -1);           // the system took a finger away (-1: all of them)
   std::unique_ptr<WaveView> wave;                    // over the rings while SOUND's controls show, once its small picture is tapped
+  std::unique_ptr<LineView> line;                    // over the rings too: one control's AUTOMATION, large
+  void openLine(const Param& p, int ring) override; void noRoom(juce::Component& c) override; void closeLine(); bool lineOn() const { return line_; }
+  bool line_ = false;
   bool waveOn() const { return glass_; }
   void setWave(bool on);
   std::array<eui::LivingKey*, 3> faces(){ return { &faceR, &faceN, &faceS }; }
@@ -506,7 +527,7 @@ private:
   void placeQuiet();                                 // where they are now, and what they say
   void ringsBy(int by);                              // one ring more, or the last one gone
   void toRing(int i);                                // another ring in hand (a dot, a row): the only solo comes along
-  void playKeys(juce::Rectangle<int> b);             // the ring keys, Tension and the macros, FILL DEJA VU KEEP RANDOM
+  void playKeys(juce::Rectangle<int> b);             // the ring keys, Tension and the macros, FILL DEJA VU CAPTURE RANDOM
   // the Rhythm key: the ring as each generator would have it (worked out as the tiles open: what's drawn is what's heard,
   // and what's kept), and the ring as it is
   std::array<euclid::Ring, App::GENS> gens_; std::array<App::Picture, App::GENS> pics_;

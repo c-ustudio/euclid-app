@@ -1,5 +1,5 @@
 // SONG, the third key beside RINGS and GRID: the parts one after another. On the glass a row a ring, as in GRID, and a column a section, as
-// wide as it's long; under it what the picked section has, and KEEP WHAT I JUST PLAYED.
+// wide as it's long; under it what the picked section has, and CAPTURE WHAT I PLAYED.
 #pragma once
 #include "App.h"
 #include "Blocks.h"

@@ -82,13 +82,13 @@ void LiveView::up(int i, Point<float> p){
 void LiveView::touchesLost(){ for (auto& f : fingers_) f = {}; blocks_.repaint(); }
 
 // ----- what's shown -----
-void LiveView::pull(const Engine& E, const Sound&){
+void LiveView::pull(const Engine& E, const Sound& S){
   if (!isVisible()) return;
   const int np = jmax(1, E.parts()), nr = jmin((int)E.rings.size(), (int)euclid::MAX_RINGS); auto& N = now_; N.home = E.part(); N.next = E.pendingPart;
   N.parts.resize((size_t)np); N.mutes.resize((size_t)np); N.names.resize((size_t)nr);
   read_.resize((size_t)np); for (int p = 0; p < np; p++){ N.parts[(size_t)p] = blocks::of(E, p, read_[(size_t)p]); N.mutes[(size_t)p] = E.partMutes(p); }
   for (int r = 0; r < nr; r++){
-    const auto i = (size_t)r; const auto& t = E.rings[i]; N.names[i] = App::ringName(r, t); N.on[i] = E.ringPart(r); N.self[i] = E.self[i]; N.mute[i] = t.mute; N.hushed[i] = !t.mute && E.hushed(t);
+    const auto i = (size_t)r; const auto& t = E.rings[i]; N.names[i] = App::ringName(r, t, S); N.on[i] = E.ringPart(r); N.self[i] = E.self[i]; N.mute[i] = t.mute; N.hushed[i] = !t.mute && E.hushed(t);
     int to = E.waitsFor(r); if (to == NOTHING && N.next >= 0){ to = (N.mutes[(size_t)jlimit(0, np - 1, N.next)] >> r) & 1u ? SILENCE : N.next; if (t.mute ? to == SILENCE : to == N.on[i]) to = NOTHING; }   // (the whole part comes: each ring to its block there)
     N.to[i] = to;
   }
@@ -156,6 +156,7 @@ void LiveView::draw(Graphics& g){
       if (on){ const float half = s1 == Leaves || now_.hushed[(size_t)r] ? 0.5f : 1.f; g.setColour(Colour(0xff101114)); g.fillRoundedRectangle(b, 7); g.setColour(c.withAlpha((q.plays ? 0.92f : 0.18f) * half)); g.fillRoundedRectangle(b, 7); g.setColour(Colours::black.withAlpha(0.42f)); }
       else { g.setColour(Colour(0xff101114)); g.fillRoundedRectangle(b, 7); g.setColour(c.withAlpha(0.35f)); g.drawRoundedRectangle(b.reduced(0.5f), 7, 1); g.setColour(c.withAlpha(0.6f)); }
       if (q.hits) g.fillRectList(blocks::list(blocks::marks(q, b)));
+      blocks::drawMoves(g, q, b, on ? Colours::black.withAlpha(0.8f) : c.withAlpha(0.8f));
     }
   }
   if (clip.getX() < LEFT) for (int r = 0; r < nr; r++){   // the names: one line, a little narrower; longer: two
@@ -191,7 +192,7 @@ LiveKeys::LiveKeys(LiveView& v) : view_(v){
   chance = std::make_unique<rows::NumRow>(c); chance->by = [](double x, int d){ return x < 0 ? d < 0 ? 50.0 : 100.0 : x + 10 * d; };   // (they differ: from here)
   for (auto* q : std::initializer_list<Component*>{ how.get(), every.get(), chance.get() }) addChildComponent(q);
   auto make = [this](std::unique_ptr<HwKey>& q, const char* s, HwKey::Kind k){ q = std::make_unique<HwKey>(s, k); q->fontSize = 13; q->centred = true; addAndMakeVisible(*q); };
-  make(fill, "FILL", HwKey::Pad); make(dice, "DICE", HwKey::Key); make(home, "TOGETHER A", HwKey::Key); make(keep, "KEEP WHAT I JUST PLAYED", HwKey::Key);
+  make(fill, "FILL", HwKey::Pad); make(dice, "SCATTER", HwKey::Key); make(home, "TOGETHER A", HwKey::Key); make(keep, "CAPTURE WHAT I PLAYED", HwKey::Key);
   dice->onClick = [this]{ auto& A = App::get(); if (A.view.parts < 2){ if (view_.onSay) view_.onSay("There's only part A so far. + adds one"); return; } crash::crumb("live: dice"); A.dice(); };
   home->onClick = []{ crash::crumb("live: together"); App::get().together(); };
   fill->onDown = []{ App::get().edit([](Engine& E, Sound&){ E.fillAll = true; }, false, false); }; fill->onUp = []{ App::get().edit([](Engine& E, Sound&){ E.fillAll = false; }, false, false); };

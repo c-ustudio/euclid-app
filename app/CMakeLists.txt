@@ -11,7 +11,7 @@ add_subdirectory(${EUCLID_CORE} euclid-core)
 
 juce_add_gui_app(Euclid PRODUCT_NAME "Euclid" COMPANY_NAME "Collective Unconscious" BUNDLE_ID studio.c-u.euclid)
 juce_generate_juce_header(Euclid)
-target_sources(Euclid PRIVATE Source/Main.cpp Source/App.cpp Source/Look.cpp Source/Widgets.cpp Source/Panels.cpp Source/Screen.cpp Source/Midi.cpp Source/LinkSync.cpp Source/Everything.cpp Source/Export.cpp Source/Crash.cpp Source/Phone.cpp Source/KeyRows.cpp Source/KeyPages.cpp Source/WhatMoves.cpp Source/ScreenKeys.cpp Source/Sounds.cpp Source/WaveView.cpp Source/Credits.cpp Source/ExportPage.cpp Source/AudioPage.cpp Source/PartStrip.cpp Source/Lists.cpp Source/SongView.cpp Source/Blocks.cpp Source/LiveView.cpp
+target_sources(Euclid PRIVATE Source/Main.cpp Source/App.cpp Source/Look.cpp Source/Widgets.cpp Source/Panels.cpp Source/Screen.cpp Source/Midi.cpp Source/LinkSync.cpp Source/Everything.cpp Source/Export.cpp Source/Crash.cpp Source/Phone.cpp Source/KeyRows.cpp Source/KeyPages.cpp Source/WhatMoves.cpp Source/ScreenKeys.cpp Source/Sounds.cpp Source/WaveView.cpp Source/Credits.cpp Source/ExportPage.cpp Source/AudioPage.cpp Source/PartStrip.cpp Source/Lists.cpp Source/SongView.cpp Source/Blocks.cpp Source/LiveView.cpp Source/LineView.cpp
   ../ui/Theme.cpp ../ui/RingsView.cpp ../ui/ScopeView.cpp ../ui/OscOut.cpp ../ui/CardMenu.cpp ../ui/LivingKey.cpp)
 target_include_directories(Euclid PRIVATE ../ui)   # the screens shared with the plugin
 

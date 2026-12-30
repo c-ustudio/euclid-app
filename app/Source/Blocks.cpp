@@ -10,7 +10,10 @@ namespace blocks {
 PartBlocks of(const Engine& E, int p, Kept& before){
   PartBlocks to{}; const size_t n = jmin(E.rings.size(), to.size()); auto R = [&E, p](size_t r) -> const euclid::Ring& { return E.partRing(p, (int)r); };
   for (size_t r = 0; r < n; r++){ const auto& kept = E.keptRing(p, (int)r); auto& q = to[r]; if (kept && kept == before.of[r]){ q = before.b[r]; continue; }
-    const auto& t = R(r); q.by = (int)r; q.n = jlimit(1, euclid::STEPS_MAX, t.n); if (t.mode != euclid::Mode::Reply) for (int j = 0; j < q.n; j++) if (E.stepHit(t, j)) q.hits |= (uint64_t)1 << j; q.plays = q.hits != 0; if (before.of[r] != kept) before.of[r] = kept; before.b[r] = q; }
+    const auto& t = R(r); q.by = (int)r; q.n = jlimit(1, euclid::STEPS_MAX, t.n); if (t.mode != euclid::Mode::Reply) for (int j = 0; j < q.n; j++) if (E.stepHit(t, j)) q.hits |= (uint64_t)1 << j; q.plays = q.hits != 0;
+    q.moves = false; if (t.mo){ double most = 0; const euclid::MotionLine* w = nullptr; for (int l = 0; l < euclid::MOTION_LANES; l++) if (const auto* m = Engine::motionOf(t.mo, l)){ int lo = 0, hi = 0; for (auto& x : m->p){ lo = jmin(lo, (int)x.v); hi = jmax(hi, (int)x.v); } if (hi - lo > most){ most = hi - lo; w = m; } }
+      if (w){ q.moves = true; double top = 0.12; for (auto& x : w->p) top = jmax(top, std::abs(x.v) / 1000.0); for (size_t k = 0; k < q.line.size(); k++) q.line[k] = (int8_t)std::lround(100 * w->at((double)k / (double)(q.line.size() - 1)) / top); } }
+    if (before.of[r] != kept) before.of[r] = kept; before.b[r] = q; }
   for (size_t r = 0; r < n; r++) if (R(r).mode == euclid::Mode::Reply){   // an answer: what it answers, turned round where the answer is
     size_t from = r; bool back = false; for (size_t k = 0; k < n && from < n && R(from).mode == euclid::Mode::Reply; k++){ back = back != (R(from).rp.fx == "rev"); from = (size_t)jmax(0, R(from).rp.src); }
     if (from >= n || R(from).mode == euclid::Mode::Reply) continue;   // (they only answer each other: nothing plays)
@@ -23,6 +26,11 @@ std::vector<Rectangle<float>> marks(const Block& q, Rectangle<float> b){
   const float z = all * (float)by / (float)q.n;
   for (int j = 0; j < q.n; j += by){ const uint64_t these = (by >= 64 ? ~(uint64_t)0 : ((uint64_t)1 << by) - 1) << j; if (q.hits & these) o.push_back({ b.getX() + 5 + (float)(j / by) * z, b.getY() + b.getHeight() * 0.28f, z * 0.45f, b.getHeight() * 0.44f }); }
   return o;
+}
+void drawMoves(Graphics& g, const Block& q, Rectangle<float> b, Colour ink){
+  if (!q.moves) return; const auto r = b.withTrimmedLeft(5).withTrimmedRight(5).withTop(b.getY() + b.getHeight() * 0.77f).withTrimmedBottom(jmax(2.f, b.getHeight() * 0.07f)); Path w;
+  for (size_t k = 0; k < q.line.size(); k++){ const Point<float> p(r.getX() + r.getWidth() * (float)k / (float)(q.line.size() - 1), r.getCentreY() - (float)q.line[k] / 100.f * r.getHeight() / 2); if (k == 0) w.startNewSubPath(p); else w.lineTo(p); }
+  g.setColour(ink); g.strokePath(w, PathStrokeType(1.7f, PathStrokeType::curved, PathStrokeType::rounded));
 }
 RectangleList<float> list(const std::vector<Rectangle<float>>& m){ RectangleList<float> l; l.ensureStorageAllocated((int)m.size()); for (auto& k : m) l.addWithoutMerging(k); return l; }
 String letter(int part){ return String::charToString((juce_wchar)('A' + part)); }

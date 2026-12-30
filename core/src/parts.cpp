@@ -33,14 +33,14 @@ uint32_t Engine::mutesAt(const Section& s) const {
 }
 static bool same(const Harmony& a, const Harmony& b){
   if (!(a.root == b.root && a.scale == b.scale && a.k == b.k && a.n == b.n && a.tension == b.tension && a.colour == b.colour && a.loop == b.loop && a.strum == b.strum && a.cap == b.cap && a.seed == b.seed && a.md == b.md && a.pd == b.pd)) return false;
-  if (!(a.arc.on == b.arc.on && a.arc.len == b.arc.len && a.arc.sh == b.arc.sh && a.arc.ten == b.arc.ten && a.arc.col == b.arc.col && a.arc.den == b.arc.den) || a.fixed.size() != b.fixed.size()) return false;
+  if (!(a.arc.on == b.arc.on && a.arc.len == b.arc.len && a.arc.sh == b.arc.sh && a.arc.ten == b.arc.ten && a.arc.col == b.arc.col && a.arc.den == b.arc.den) || a.fixed.size() != b.fixed.size() || !sameMotion(a.mo, b.mo)) return false;
   for (size_t i = 0; i < a.fixed.size(); i++){ const Chord &x = a.fixed[i], &y = b.fixed[i]; if (!(x.id == y.id && x.deg == y.deg && x.sev == y.sev && x.nine == y.nine && x.sus == y.sus && x.borrow == y.borrow && x.r == y.r && x.q == y.q && x.iv == y.iv && x.bs == y.bs)) return false; }
   return true;
 }
 // what a part has of a ring: what it plays. (Its sound, its channel, its modulation and what a hand holds stay as they are)
 void Engine::copyPat(Ring& t, const Ring& f){
   t.mode = f.mode; t.n = f.n; t.k = f.k; t.r = f.r; t.spd = f.spd; t.dir = f.dir; t.role = f.role; t.style = f.style; t.scale = f.scale; t.root = f.root; t.oct = f.oct; t.ac = f.ac;
-  t.cells = f.cells; t.cellGen++; t.own = f.own; t.line = f.line; t.so = f.so; t.sq = f.sq; t.im = f.im; t.mp = f.mp; t.rp = f.rp;
+  t.cells = f.cells; t.cellGen++; t.own = f.own; t.line = f.line; t.so = f.so; t.sq = f.sq; t.im = f.im; t.mp = f.mp; t.rp = f.rp; t.mo = f.mo;
   t.tu.lk = f.tu.lk; t.tu.d = f.tu.d; t.tu.o = f.tu.o; t.tu.b = f.tu.b;
   t.ca.ru = f.ca.ru; t.ca.d = f.ca.d; t.ca.rs = f.ca.rs; t.ca.sd = f.ca.sd; t.ca.row.clear();
   t.lg.c = f.lg.c; t.lg.d = f.lg.d; t.lg.o = f.lg.o; t.lg.x0 = f.lg.x0; t.lg.x = -1; t.lg.carry = 0;
@@ -57,6 +57,7 @@ bool Engine::samePat(const Ring& a, const Ring& b){
   if (!(a.lg.c == b.lg.c && a.lg.d == b.lg.d && a.lg.o == b.lg.o && a.lg.x0 == b.lg.x0 && a.line.n == b.line.n && a.line.waits == b.line.waits && std::equal(a.line.a.begin(), a.line.a.begin() + clampi(a.line.n, 0, LANE_MAX), b.line.a.begin()) && a.sq.size() == b.sq.size())) return false;
   for (size_t l = 0; l < a.own.size(); l++) if (a.own[l].n != b.own[l].n || !std::equal(a.own[l].a.begin(), a.own[l].a.begin() + clampi(a.own[l].n, 0, LANE_MAX), b.own[l].a.begin())) return false;   // (past its length nothing plays)
   for (size_t j = 0; j < a.sq.size(); j++) if (a.sq[j].on != b.sq[j].on || a.sq[j].deg != b.sq[j].deg || a.sq[j].vel != b.sq[j].vel) return false;
+  if (!sameMotion(a.mo, b.mo)) return false;
   for (size_t j = 0; j < a.cells.size(); j++) if (!same(a.cells[j], b.cells[j])) return false;
   return true;
 }
@@ -414,7 +415,7 @@ void Engine::enterSection(int row, int time){
   const Section w = piece.rows[(size_t)row]; const bool led = pieceRow_ >= 0; const int bar = stepCount_ / 16;
   pieceRow_ = row; pieceBar_ = 0; pieceTime_ = time; pieceNext_ = -1; pieceRings_ = 0;
   for (int r = 0; r < MAX_RINGS; r++){ const int o = w.on[(size_t)r]; pieceOn_[(size_t)r] = (int8_t)(o >= 0 ? o : o == Section::ANY && r < (int)rings.size() ? somewhere(r, -1, die(MAX_RINGS + r, bar, 0), false) : Section::OWN); }
-  toSection(w, led);
+  toSection(w, led); if (!time) blocksAgain_ = true;
   for (auto& t : rings) t.solo = false;
 }
 // one bar before a section ends, what comes after it is decided, so it can be seen

@@ -848,9 +848,9 @@ void RingsView::paint(Graphics& g){
   if (const double ka = euclid::LiveBus::wallNow() - keptAt_; ka >= 0 && ka < 0.9){   // Keep that: a flash, and a word on what it did
     const float a = (float)(1 - ka / 0.9);
     g.setColour(Colours::white.withAlpha(0.2f * a * a * a)); g.fillAll();
-    g.setFont(T.mono(11, 700)); const String t = "KEPT AS STEPS";
+    g.setFont(T.mono(11, 700)); const String& t = keptWord;
     const float w = GlyphArrangement::getStringWidth(g.getCurrentFont(), t) + 34;
-    auto pill = Rectangle<float>(w, 28).withCentre({ getWidth() / 2.f, 30 + 6 * (1 - a) });
+    auto pill = Rectangle<float>(w, 28).withCentre({ getWidth() / 2.f, keptY + 6 * (1 - a) });
     g.setColour(Colours::white.withAlpha(jmin(1.f, a * 2))); g.fillRoundedRectangle(pill, 14);
     g.setColour(Colour(0xff0A0B0E).withAlpha(jmin(1.f, a * 2))); spaced(g, t, pill, Justification::centred, 1.5f);
   }
@@ -1103,7 +1103,8 @@ float RingsView::sinceOff(int i, const Move& m, double heard) const {
 static float wordsW(const String& t){ return std::ceil(GlyphArrangement::getStringWidth(theme().mono(12, 600), t)) + 1; }
 // Two lines each side of the ring, over its shoulders: rings from the left or the right as their dot is, the rest from the right. Of two on
 // one side the first starts beside the ring and the second at the edge, so that no cable crosses another or its words. Where there's little
-// room the words are brief, then a little narrower, then only who; and one that still finds none isn't there: it's one of the others
+// room the words are brief, then a little narrower, then only where it lands (its colour and its sign say who), at last only who; and one
+// that still finds none isn't there: it's one of the others
 std::vector<RingsView::Cable> RingsView::cables() const {
   std::vector<Cable> C; const int i = jlimit(0, euclid::MAX_RINGS - 1, selected); if (!showMoves || !rowsUi() || !have_ || zoom_ != 3 || i >= st_.nRings) return C;
   constexpr float LINE = 18, NODE = 8.5f, GAP = 5, THIN = 0.78f; const Big& B = big(); const bool over = tabsAt() > 0; const auto& all = moves[(size_t)i];
@@ -1111,14 +1112,14 @@ std::vector<RingsView::Cable> RingsView::cables() const {
   const Focus F = focus(); const float key = jmax(8.f, jmin(F.bt * 0.82f, ((float)TAU / (float)nOf(i) * F.rb - 7) * 0.7f)), R = pulled() ? F.rf + 5 : F.rb + key / 2 + 4;   // out to where its keys reach, with the light round them (drawBig)
   auto half = [&](int line){ const float dy = B.cy - (T0 + LINE * (float)line + LINE / 2 + 7); return dy < R ? std::sqrt(jmax(0.f, R * R - dy * dy)) + 3 : 0.f; };   // how far out the ring is, on that line
   struct Item { const Move* m; String t; float w, full, extra; int less = 0;
-    bool shorter(int upto){ while (less < upto){ less++; const String b = less == 1 ? m->brief() : m->macro >= 0 ? "M" + String(m->macro + 1) : m->who; const float x = wordsW(b); if (x < full - 1){ t = b; w = full = x; return true; } } return false; } };
+    bool shorter(int upto){ while (less < upto){ less++; const String b = less == 1 ? m->brief() : less == 2 ? m->lands() : m->macro >= 0 ? "M" + String(m->macro + 1) : m->who; const float x = wordsW(b); if (x < full - 1){ t = b; w = full = x; return true; } } return false; } };
   std::array<std::vector<Item>, 2> col; int n = 0;
   for (const Move& m : all){ if (n == 3) break; if (m.mix) continue;   // (one that moves the mix doesn't end on this ring)
     int c = m.from >= 0 && dotX[(size_t)jmin(m.from, euclid::MAX_RINGS - 1)] <= B.cx ? 0 : 1; if (col[(size_t)c].size() == 2) c = 1 - c;
     const float w = wordsW(m.words()); col[(size_t)c].push_back({ &m, m.words(), w, w, m.from >= 0 ? 10.f : 2 * NODE + GAP }); n++; }
   auto side = [&](size_t c){ return c == 0 ? B.cx - X0 : X1 - B.cx; };
   for (size_t c = 0; c < 2; c++) if (col[c].size() == 2){   // the lower line: beside the ring
-    auto& q = col[c][1]; const float room = side(c) - half(1) - q.extra; while (THIN * q.full > room && q.shorter(2)){} if (THIN * q.full > room) col[c].pop_back(); else q.w = jmin(q.full, room); }
+    auto& q = col[c][1]; const float room = side(c) - half(1) - q.extra; while (THIN * q.full > room && q.shorter(3)){} if (THIN * q.full > room) col[c].pop_back(); else q.w = jmin(q.full, room); }
   // the upper ones share the width over it, or each has its side of it
   auto plus = [&](size_t c){ const size_t a = col[0].size(), b = col[1].size(); return c == (a <= b ? 0u : 1u) && col[c].size() < 2 && all.size() > a + b ? 40.f : 0.f; };   // (what's on that side leaves the edge to "+2")
   auto need = [&](size_t c){ const auto& L = col[c]; if (L.empty()) return plus(c); const float one = L[0].w + L[0].extra; return L.size() < 2 ? one + plus(c) : jmax(one + (L[1].m->from >= 0 ? 9.f : 0.f), L[1].w + L[1].extra + L[0].extra); };   // (the first one's cable goes down past the second's words)
@@ -1128,7 +1129,7 @@ std::vector<RingsView::Cable> RingsView::cables() const {
     for (auto* q : Q) if (much(c) > 0) q->shorter(1);
     for (auto* q : Q) if (much(c) > 0) q->w = jmax(THIN * q->full, q->w - much(c));
     std::sort(Q.begin(), Q.end(), [](const Item* a, const Item* b){ return a->m > b->m; });   // the weakest first
-    for (auto* q : Q) if (much(c) > 0) q->shorter(2);
+    for (int upto : { 2, 3 }) for (auto* q : Q) if (much(c) > 0) q->shorter(upto);
     while (much(c) > 0 && !Q.empty()){ const Move* m = Q[0]->m; for (auto& L : col) L.erase(std::remove_if(L.begin(), L.end(), [&](const Item& q){ return q.m == m; }), L.end()); list(); std::sort(Q.begin(), Q.end(), [](const Item* a, const Item* b){ return a->m > b->m; }); }
     for (auto k = Q.size(); k-- > 0;) if (Q[k]->w < Q[k]->full && much(c) < 0 && !(col[0].size() == 2 && Q[k] == &col[0][1]) && !(col[1].size() == 2 && Q[k] == &col[1][1])) Q[k]->w = jmin(Q[k]->full, Q[k]->w - much(c));   // (and what's left over is theirs)
   }
@@ -1220,8 +1221,8 @@ void RingsView::drawStarts(Graphics& g, const std::vector<Cable>& C, int i, floa
 // a modulator's sign, in its node: a small picture of what it is, and a dot as high as it is now. A macro's: its knob, turned as far as it is
 void RingsView::drawSign(Graphics& g, const Move& m, Point<float> c, float r, float u, Colour ink) const {
   if (m.macro >= 0 || m.sign == Move::Knob){ const float v = m.macro >= 0 ? macro[(size_t)jlimit(0, 3, m.macro)] : u, a = (v - 0.5f) * 4.7f; g.setColour(ink); g.drawLine({ c, c + Point<float>(std::sin(a), -std::cos(a)) * (r + 1) }, 2.f); return; }
-  static const std::array<std::array<float, 7>, 12> SHAPES{ { { 0, 0.8f, 0.8f, 0, -0.8f, -0.8f, 0 }, { -1, 1, 0.3f, -0.2f, -0.6f, -0.85f, -1 }, { -1, -0.3f, 0.4f, 1, 0.3f, -0.4f, -1 }, { -0.7f, -0.7f, 0.6f, 0.6f, -0.1f, -0.1f, -0.1f }, { -1, -0.7f, -0.35f, 0, 0.35f, 0.7f, 1 },
-    { -0.6f, -0.6f, 0.1f, 0.1f, 0.8f, 0.8f, 0.8f }, { -0.3f, 0.8f, -0.9f, 0.3f, -0.5f, 0.9f, 0 }, { -0.8f, 0.5f, 0.5f, -0.2f, -0.2f, 0.9f, 0.9f }, { -1, -0.2f, 0.5f, 0.8f, 0.5f, -0.2f, -1 }, { 0, 0, 0, 0, 0, 0, 0 }, { -0.4f, 0.3f, -0.4f, 0.3f, -0.4f, 0.3f, -0.4f }, { 0, 0, 0, 0, 0, 0, 0 } } };
+  static const std::array<std::array<float, 7>, 13> SHAPES{ { { 0, 0.8f, 0.8f, 0, -0.8f, -0.8f, 0 }, { -1, 1, 0.3f, -0.2f, -0.6f, -0.85f, -1 }, { -1, -0.3f, 0.4f, 1, 0.3f, -0.4f, -1 }, { -0.7f, -0.7f, 0.6f, 0.6f, -0.1f, -0.1f, -0.1f }, { -1, -0.7f, -0.35f, 0, 0.35f, 0.7f, 1 },
+    { -0.6f, -0.6f, 0.1f, 0.1f, 0.8f, 0.8f, 0.8f }, { -0.3f, 0.8f, -0.9f, 0.3f, -0.5f, 0.9f, 0 }, { -0.8f, 0.5f, 0.5f, -0.2f, -0.2f, 0.9f, 0.9f }, { -1, -0.2f, 0.5f, 0.8f, 0.5f, -0.2f, -1 }, { 0, 0, 0, 0, 0, 0, 0 }, { -0.4f, 0.3f, -0.4f, 0.3f, -0.4f, 0.3f, -0.4f }, { 0, 0, 0, 0, 0, 0, 0 }, { -0.8f, -0.3f, 0.7f, 0.8f, 0.1f, -0.2f, 0.4f } } };
   Path w; const auto& S = SHAPES[(size_t)m.sign]; for (int k = 0; k < 7; k++){ const Point<float> p(c.x - r + r * (float)k / 3, c.y - S[(size_t)k] * r * 0.7f); if (k == 0) w.startNewSubPath(p); else w.lineTo(p); }
   if (m.sign == Move::Pad){ w.startNewSubPath(c.x, c.y - r); w.lineTo(c.x, c.y + r); }
   g.setColour(ink.withMultipliedAlpha(0.55f)); g.strokePath(w, PathStrokeType(1.2f, PathStrokeType::curved, PathStrokeType::rounded));

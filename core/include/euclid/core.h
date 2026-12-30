@@ -72,6 +72,23 @@ template <class L> void lengthTo(L& l, int n){
   l.n = n;
 }
 
+// ----- motion: what a hand does to a control while it plays, written in the block and played again with it -----
+// A line goes round in so many bars, from where the ring came onto the block. It says how far from where the control stands: -1..1, what a route
+// of amount 1 adds. Eight lanes a ring, each the source (mo0..mo7) of a route of its own, so how strong it is, or off, is that route's amount. The lines
+// are the part's (Ring::mo), the routes the ring's. The macros have theirs, four, in the part's harmony (Harmony::mo)
+constexpr int MOTION_LANES = 8, MOTION_ONE = 61440, MOTION_PTS = 256, MOTION_BARS = 16;   // (MOTION_ONE: the whole line. So many steps in any bars there are, without a rest)
+struct MotionPt { uint16_t at = 0; int16_t v = 0; bool operator==(const MotionPt& o) const { return at == o.at && v == o.v; } };   // v: thousandths
+struct MotionLine {
+  int bars = 4; std::vector<MotionPt> p;   // straight from one to the next. One at 0 and one at MOTION_ONE always, or none at all: no line
+  bool operator==(const MotionLine& o) const { return bars == o.bars && p == o.p; }
+  double at(double f) const;               // f 0..1 through it
+  // tidied: in order, inside the ranges, few enough, and no line at all if it never goes anywhere
+  static MotionLine of(int bars, std::vector<MotionPt> p);
+  MotionLine drawn(double f0, double v0, double f1, double v1) const;   // a finger went from there to there on it: straight between them, as it was elsewhere
+};
+struct Motion { std::array<MotionLine, MOTION_LANES> l; bool operator==(const Motion& o) const { return l == o.l; } };
+bool sameMotion(const std::shared_ptr<const Motion>& a, const std::shared_ptr<const Motion>& b);
+
 // ----- the Mod tab: per ring, two LFOs, an envelope, Tides, Marbles and up to 16 routes -----
 struct ModRoute { std::string s, d, v; double a = 0; bool x = false; };   // source, destination, via (optional), amount, muted
 struct ModLfo { std::string w = "sin"; double r = 4, ph = 0; bool rt = false; };
@@ -92,6 +109,8 @@ class ModRuntime {
 public:
   void setMod(const ModState& m);                 // the ring's routes (live ones only), LFOs, envelope, Tides, Marbles
   void setGlobal(const std::string& id, double v){ gv_[gslot(id)].v = v; }
+  bool hasMotion(int lane) const { return moSlot_[(size_t)lane] >= 0; }   // a route of this ring's reads that lane
+  void setMotion(int lane, double v){ gv_[(size_t)moSlot_[(size_t)lane]].v = v; }
   void hit(int ring, double at);                  // ring N hit at time at (hit:N)
   void clock(double bpm, double at, double beat){ bpm_ = bpm; at_ = at; beat_ = beat; }
   void glide(){ for (auto& g : gv_){ const double c = g.hasS ? g.s : g.v; g.s = c + (g.v - c) * 0.25; g.hasS = true; } }   // globals ease in, once per render quantum
@@ -120,6 +139,7 @@ private:
   struct G { std::string id; double v = 0, s = 0; bool hasS = false; };
   ModState m_; std::vector<CR> cr_; bool anyS_ = false;
   std::vector<G> gv_;
+  std::array<int, MOTION_LANES> moSlot_{ { -1, -1, -1, -1, -1, -1, -1, -1 } };
   std::array<std::vector<double>, MAX_RINGS> hits_;
   double bpm_ = 120, at_ = 0, beat_ = 0;
   int gslot(const std::string& id){ for (size_t i = 0; i < gv_.size(); i++) if (gv_[i].id == id) return (int)i; gv_.push_back(G{ id, 0, 0, false }); return (int)gv_.size() - 1; }
@@ -165,6 +185,7 @@ struct Ring {
   Turing tu; DrumMap mp; Life ca; Reply rp; double im = 0;   // im: Improvise (Grid rings)
   Logistic lg;
   std::array<InnerLane, OWN_LANES> own; NoteLine line;   // rings inside the ring
+  std::shared_ptr<const Motion> mo;     // its motion in this block (null: none), never changed, only replaced
   double ac = 0;                        // metric accents: 0 none, 1 full (the ring's steps louder or softer by how much they hold its metre up)
   // a host's own modulation of the sequencer destinations (Bitwig modulators, a phone's knobs), added to the routes,
   // in the routes' units: Chance -1..1, Velocity -1..1 (x127), Note -1..1 (x24), Octave -1..1 (x2), Repeats 0..1 (x3),
@@ -183,6 +204,7 @@ struct Harmony {
   std::vector<Chord> fixed;             // a locked loop, or empty
   std::string md = "fn"; int pd = 0;    // how the chords move: fn Functional, nr Tonnetz, pd Pedal (on the root, or the fifth: 7)
   Arc arc;
+  std::shared_ptr<const Motion> mo;     // the macros' motion in this part: lanes 0 to 3 are M1 to M4
 };
 
 // the Mod tab's saved form (a ring's "md"), read as the loader reads it (decModState); presets build theirs this way
@@ -387,6 +409,25 @@ public:
   std::vector<Section> played(int* bars = nullptr) const;   // ... as sections: bars alike together, a fill ends one. The newest SECTIONS_MAX of them; how many bars that is
   int playedBars() const { return (int)done_.size(); }
   bool keepPlayed(bool playing);                      // ... as the piece, which lets go, with every ring by hand (false: nothing yet)
+  // ----- motion -----
+  // ring -1 is the macros, whose lanes are M1 to M4. The block is the one the ring is on now
+  double handAt = -1;                                 // what's heard at this moment (the clock run() is given): a hand moves to that, not to what's being worked out, which is a moment later, and much later over Bluetooth. A host says it before each run(). Below 0: it's the step that's being worked out
+  int motionLane(int ring, const std::string& dest, bool make);   // the lane that moves that control (a ring's; a route's destination). make: a new one if there's none. -1: none, or no room (eight lanes, 16 routes)
+  int motionLane(int ring, const std::string& dest) const;       // ... the one there is
+  bool motionRoom(int ring, const std::string& dest) const;      // ... is there one, or room for it?
+  void motionHand(int ring, int lane, double v, int bars = 4);   // a finger is on the control, v from where it stands, in a route's units: heard at once, and written while it plays, over what was there. bars: a new line's
+  void motionLet(int ring, int lane);                 // ... and off it. What it didn't go over stays as it was
+  bool motionHeld(int ring, int lane) const;
+  const MotionLine* motionOf(int ring, int lane) const;          // its line in this block (null: none)
+  static const MotionLine* motionOf(const std::shared_ptr<const Motion>& m, int lane){ return m && lane >= 0 && lane < MOTION_LANES && !m->l[(size_t)lane].p.empty() ? &m->l[(size_t)lane] : nullptr; }   // ... in any (partRing(p, r).mo)
+  void setMotion(int ring, int lane, const MotionLine& l);       // drawn by hand; an empty one: cleared
+  void clearMotion(int ring);                         // every line of this block's
+  void dropMotion(int ring, int lane);                // that lane in every block, and its route
+  bool motionAnywhere(int ring, int lane) const;      // does any block have a line for it?
+  double motionNow(int ring, int lane, double t) const;          // what it adds at time t, -1..1 (0 when it isn't playing)
+  double macroNow(int k, double t) const;             // macro k (0..3) as it's heard: where the hand has it, and its motion, 0..1
+  double motionAt(int ring, int lane, double t) const;           // how far through its line it is, 0..1 (-1: no line, or not playing)
+
   // for a host's undo: the parts and the piece as they are; and back, once the rings and the harmony of that moment are back in place (the
   // piece goes on where it is)
   struct PartsKept {
@@ -609,6 +650,19 @@ private:
   int rowKey() const { return song.on && songRow_ >= 0 && songRow_ < (int)song.rows.size() ? song.rows[(size_t)songRow_].k : 0; }   // SET's: its row's
   int liveKey_ = 0, pieceTime_ = 0, pieceNext_ = UNDECIDED; uint32_t diceSeed_ = 0;
   uint32_t letters_ = 0, lettersMade_ = 0; void lostPart(int i, bool closeUp);   // which letters are which parts (another number once one was deleted), for what was written down
+  // motion: the block each ring is on since when (its line starts there), and the one before it, for what's heard a little later than it's worked out
+  struct Block { int part = -1, wasPart = -1; int64_t from = 0, at = 0, wasFrom = 0, wasAt = 0; std::shared_ptr<const Motion> cur, was; };   // (at: the first step on it)
+  std::array<Block, MAX_RINGS + 1> block_; bool blocksAgain_ = false;   // (the last one: the macros')
+  // (pos: how far the hand has got, in steps, with prev on the control then. part, from: the block that a and w are of, and the step its line starts at; letters: which part that is, should one be deleted)
+  struct Take { bool on = false, any = false, there = false, wrote = false; int ring = 0, lane = 0, bars = 4, part = -1; int64_t from = 0; uint32_t letters = 0; double v = 0, prev = 0, pos = 0; std::array<int16_t, 16 * MOTION_BARS> a{}; std::array<bool, 16 * MOTION_BARS> w{}; };
+  std::array<Take, 6> takes_;                         // the fingers writing now
+  std::shared_ptr<const Motion>& motionRef(int ring){ return ring < 0 ? harm.mo : rings[(size_t)ring].mo; }
+  const std::shared_ptr<const Motion>& motionRef(int ring) const { return ring < 0 ? harm.mo : rings[(size_t)ring].mo; }
+  bool motionOk(int ring, int lane) const { return ring >= -1 && ring < (int)rings.size() && ring < MAX_RINGS && lane >= 0 && lane < (ring < 0 ? 4 : MOTION_LANES); }
+  void motionStart(); void motionTick(); void motionKeep(); void motionWrite(Take& T); void motionPut(int ring, int lane, const MotionLine& l); void motionPutIn(int part, int ring, int lane, const MotionLine& l);
+  void motionFollow(double pos); void motionMark(Take& T, int64_t step, double v); void motionOff(){ for (auto& T : takes_) T.on = false; }
+  const std::shared_ptr<const Motion>& motionIn(int part, int ring) const;   // that part's lines, wherever they are now
+  double motionStep(int ring, int lane, double step, double* f = nullptr) const;
   bool ownMute(int r) const; bool keptMute(int p, int r) const;
   void keepRings(uint32_t which, bool all, bool mutes = true); void keepHarm(bool all); void takeRing(int r, int p); void goHome(); void unmix(); void noWaits();
   void landPart(int i); void ask(int r, int what, bool playing); void landRings(uint32_t which); void landWaiting(); void wander(); void halfBar(); void whoPlays(); void sectionMutes();

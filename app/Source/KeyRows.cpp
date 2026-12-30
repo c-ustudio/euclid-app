@@ -74,7 +74,7 @@ void NumRow::set(double v, bool undoable){
 void NumRow::resized(){ auto r = getLocalBounds(); const int k = small ? 44 : 56, g = small ? 4 : 6; minus_->setBounds(r.removeFromLeft(k)); r.removeFromLeft(g); plus_->setBounds(r.removeFromRight(k)); r.removeFromRight(g); read_ = r; }
 void NumRow::step(int d){ if (moved.turned()){ App::get().gesture(); moved.set(moved.amount() + 0.05 * d); repaint(); } else set(by ? by(v_, d) : v_ + p_.step * d, true); }
 void NumRow::paint(Graphics& g){
-  const String v = p_.fmt ? p_.fmt(v_) : String((int)std::lround(v_));
+  const double shown = writes.on() ? writes.at() : v_; const String v = p_.fmt ? p_.fmt(shown) : String((int)std::lround(shown));
   if (small){   // its name over its value
     readout(g, read_.toFloat(), {}, {}); auto in = read_.toFloat().withSizeKeepingCentre(read_.toFloat().getWidth(), 34); const auto& t = T(); g.setColour(t.sQuiet); g.setFont(t.mono(12, 600)); g.drawText(p_.label.toUpperCase(), in.removeFromTop(15), Justification::centred, false); g.setColour(t.sText); g.setFont(t.mono(16, 600)); g.drawText(v, in, Justification::centred, false); return;
   }
@@ -88,9 +88,10 @@ void NumRow::paint(Graphics& g){
   g.setColour(c.withAlpha(0.6f)); g.fillRect(Rectangle<float>(jmin(a, b), t.getY(), std::abs(a - b), 2)); g.setColour(T().sText); g.fillEllipse(Rectangle<float>(5, 5).withCentre({ a, t.getCentreY() })); g.setColour(c); g.fillRoundedRectangle(Rectangle<float>(3, 9).withCentre({ b, t.getCentreY() }), 1.5f);
 }
 void NumRow::mouseDown(const MouseEvent&){ v0_ = moved.turned() ? moved.amount() : v_; moved_ = false; if (moved.turned()) moved.touch(); }
-void NumRow::mouseUp(const MouseEvent& e){ if (!moved_ && moved.shows() && read_.contains(e.getPosition()) && e.position.x < read_.toFloat().getCentreX()){ moved.tap(); crash::crumb(moved.turned() ? "how much " + moved.of().words() : String("the control again")); repaint(); } }
+void NumRow::mouseUp(const MouseEvent& e){ if (writes.on()){ writes.end(); repaint(); return; } if (!moved_ && moved.shows() && read_.contains(e.getPosition()) && e.position.x < read_.toFloat().getCentreX()){ if (moved.opens(*this, p_)) return; moved.tap(); crash::crumb(moved.turned() ? "how much " + moved.of().words() : String("the control again")); repaint(); } }
 void NumRow::mouseDrag(const MouseEvent& e){
-  if (!moved_){ if (std::abs(e.getDistanceFromDragStartX()) < 8) return; moved_ = true; App::get().gesture(); }
+  if (!moved_){ if (std::abs(e.getDistanceFromDragStartX()) < 8) return; moved_ = true; if (!moved.turned() && writes.begin(p_, *this)) v0_ = writes.from(); else App::get().gesture(); }
+  if (writes.on()){ writes.to(p_, v0_ + p_.step * std::round((double)e.getDistanceFromDragStartX() / 12)); repaint(); return; }
   if (moved.turned()){ moved.set(v0_ + e.getDistanceFromDragStartX() / 150.0); repaint(); return; }
   set(v0_ + p_.step * std::round((double)e.getDistanceFromDragStartX() / 12), false);
 }
@@ -146,13 +147,13 @@ void PickRow::showAll(){
 }
 
 // ----- ByRow -----
-ByRow::ByRow(){ setName("By"); App::get().watch(this); App::get().read([this](const Engine& E, const Sound& S){ pull(E, S); }); }
+ByRow::ByRow(){ setName("Source"); App::get().watch(this); App::get().read([this](const Engine& E, const Sound& S){ pull(E, S); }); }
 void ByRow::pull(const Engine& E, const Sound& S){
   const int me = App::get().sel, by = duckBy(E, S, me); const bool on = ducked(E, S, me);
   bool same = by == by_ && on == on_ && names_.size() == jmax(0, (int)E.rings.size() - 1);
-  for (int k = 0; same && k < names_.size(); k++) same = names_[k] == App::ringName(ringAt(k), E.rings[(size_t)ringAt(k)]);
+  for (int k = 0; same && k < names_.size(); k++) same = names_[k] == App::ringName(ringAt(k), E.rings[(size_t)ringAt(k)], S);
   if (same) return;
-  names_.clear(); for (int i = 0; i < (int)E.rings.size(); i++) if (i != me) names_.add(App::ringName(i, E.rings[(size_t)i]));
+  names_.clear(); for (int i = 0; i < (int)E.rings.size(); i++) if (i != me) names_.add(App::ringName(i, E.rings[(size_t)i], S));
   by_ = by; on_ = on; dirty_ = true;
 }
 Rectangle<float> ByRow::dot(int k) const {
@@ -163,7 +164,7 @@ int ByRow::under(Point<float> p) const { for (int k = 0; k < size(); k++) if (do
 void ByRow::paint(Graphics& g){
   const auto& t = T(); const int shown = at_ >= 0 ? ringAt(at_) : by_; const bool lit = at_ >= 0 || on_;
   auto l = getLocalBounds().toFloat().withWidth((float)LABEL - 4); l = l.withSizeKeepingCentre(l.getWidth(), 34);
-  label(g, "By", l.removeFromTop(17), t.quiet);
+  label(g, "Source", l.removeFromTop(17), t.quiet);
   if (shown >= 0) label(g, names_[shown < App::get().sel ? shown : shown - 1], l, lit ? t.ring(shown) : t.quiet.withMultipliedAlpha(0.7f));
   for (int k = 0; k < size(); k++){
     const int i = ringAt(k); const auto c = dot(k).getCentre(); const bool one = i == shown && lit; const float d = one ? 8.f : 6.5f;

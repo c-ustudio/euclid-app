@@ -3,13 +3,16 @@
 #include "App.h"
 
 // (by: the ring whose turn goes along it, itself or the one it answers; back: from the end)
-struct Block { uint64_t hits = 0; int n = 0, by = 0; bool plays = false, back = false; bool operator==(const Block& o) const { return hits == o.hits && n == o.n && by == o.by && plays == o.plays && back == o.back; } };
+// (line: what a hand's moves do there, the widest of them, -100..100 along the whole of it: core.h, motion)
+struct Block { uint64_t hits = 0; int n = 0, by = 0; bool plays = false, back = false, moves = false; std::array<int8_t, 25> line{};
+  bool operator==(const Block& o) const { return hits == o.hits && n == o.n && by == o.by && plays == o.plays && back == o.back && moves == o.moves && line == o.line; } };
 using PartBlocks = std::array<Block, euclid::MAX_RINGS>;
 
 namespace blocks {
 struct Kept { std::array<std::shared_ptr<const euclid::Ring>, euclid::MAX_RINGS> of; PartBlocks b{}; };   // what was read before, and of which kept rings
 PartBlocks of(const Engine& E, int part, Kept& before);   // (read while the engine is locked: short, nothing copied, and a kept ring only when it's another one than before)
 std::vector<juce::Rectangle<float>> marks(const Block& q, juce::Rectangle<float> b);   // where its hits are on b: two steps or more to a mark where they don't fit
+void drawMoves(juce::Graphics& g, const Block& q, juce::Rectangle<float> b, juce::Colour ink);   // that line, small, along its foot
 juce::RectangleList<float> list(const std::vector<juce::Rectangle<float>>& m);
 inline float along(juce::Rectangle<float> b, double turn){ return b.getX() + 5 + (b.getWidth() - 10) * (float)turn; }   // how far round it is, on b
 juce::String letter(int part);

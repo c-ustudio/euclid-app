@@ -1,6 +1,6 @@
 // LIVE, SONG's other side: a column a part and a row a ring, and every ring on a block of its own. Tap one and that ring goes there, on the beat,
 // the bar or four bars; the bright one again, and it's silent; a letter, and all of them go. As many fingers as there are. A ring's name: it can go
-// from block to block by itself. What was played is written down (KEEP WHAT I JUST PLAYED).
+// from block to block by itself. What was played is written down (CAPTURE WHAT I PLAYED).
 #pragma once
 #include "Blocks.h"
 #include "KeyRows.h"

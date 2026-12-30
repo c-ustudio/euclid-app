@@ -14,7 +14,7 @@ Param globalP(juce::String label, std::string key);
 juce::String pct(double v);
 Param startP(double length);                         // where your own sound starts, in seconds
 
-// DUCK on the selected ring: another ring's hits push it down. By whom: a ring that's there and isn't itself (what's saved may name
+// SIDECHAIN on the selected ring: another ring's hits push it down. By whom: a ring that's there and isn't itself (what's saved may name
 // one that's gone, or this one; then it's the first of the others, and it's off). -1: there is no other
 int duckBy(const Engine& E, const Sound& S, int ring);
 bool ducked(const Engine& E, const Sound& S, int ring);

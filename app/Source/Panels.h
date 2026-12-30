@@ -263,6 +263,8 @@ public:
   Pads(){ App::get().watch(this); }
   ~Pads() override { App::get().unwatch(this); }
   int cols = 2;
+  bool whole(int i) const;                          // its words stand there uncut: its name, on one line or two, and the small line under it
+  juce::String line(int i) const;                   // that one: what it does, or how many hits in how many steps
   void paint(juce::Graphics&) override;
   void mouseDown(const juce::MouseEvent&) override;
   void mouseUp(const juce::MouseEvent&) override;
@@ -273,6 +275,7 @@ private:
 public:
   bool soloMode = false;                          // tap solos instead of muting
   int padAt(juce::Point<int> p) const;
+  juce::Rectangle<int> box(int i) const; int margin() const; juce::Font font(int h) const;   // a pad, how far in its words start, and its name's font
 };
 class ArcView : public juce::Component, public Watcher {
 public:
@@ -287,6 +290,7 @@ private:
 };
 class Perform : public juce::Component, public Watcher {
 public:
+  const Pads& ringPads() const { return pads; }
   Perform();
   ~Perform() override { App::get().unwatch(this); }
   void resized() override;
@@ -294,11 +298,12 @@ public:
   void pull(const Engine& E, const Sound&) override;
   void tick() override;
   bool phone = false;
+  static bool twoRows(int width);                    // RANDOM, BACK, LOCK RUN and RESET ACCUMULATE don't all fit side by side in it
   PartStrip letters;
 private:
   Pads pads; XYPad xy; ArcView arc;
   Btn flow{ "FLOW" }, fill{ "FILL" }, freeze{ "FREEZE" }, roll{ "ROLL" }, rnd{ "RANDOM" }, back{ "BACK" };
-  Btn trBtn{ "" }, keep{ "KEEP THIS RUN" }, padMode{ "PADS MUTE" }, acc{ "ACC RESET" };
+  Btn trBtn{ "" }, keep{ "LOCK RUN" }, padMode{ "PADS MUTE" }, acc{ "RESET ACCUMULATE" };
   std::array<std::unique_ptr<Btn>, 8> slot;
   double flowT0_ = 0; bool flowWas_ = false, flowLatch_ = false, rollHeld_ = false; juce::uint32 rollT0_ = 0;
   juce::String slotSig_;

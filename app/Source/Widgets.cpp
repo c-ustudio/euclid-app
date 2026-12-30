@@ -1,6 +1,7 @@
 #include "Widgets.h"
 #include "Theme.h"
 #include "Crash.h"
+#include "WhatMoves.h"
 
 using namespace juce;
 
@@ -22,13 +23,20 @@ void drawName(Graphics& g, const String& s, Rectangle<float> r, float corner){
 
 // ----- Moved -----
 bool Moved::pull(const Param& p, const Engine& E, const Sound& S){
-  const auto& A = App::get(); const int r = A.sel; bool other = false;
+  auto& A = App::get(); const int r = A.sel; bool other = false;
   span_ = p.spanOf ? p.spanOf(E, S) : p.span;
   static const std::vector<eui::Move> none; const auto& all = r >= 0 && r < (int)A.view.rings.size() ? A.view.rings[(size_t)r].moves : none;
   size_t n = 0; auto is = [&](const eui::Move& m){ if (m.dst != p.dst) return; if (n >= moves_.size()){ moves_.push_back(m); other = true; } else if (moves_[n] != m){ moves_[n] = m; other = true; } n++; };
-  for (const auto& m : all) if (m.route < 0) is(m);   // (DUCK has the name, and the tap)
-  for (const auto& m : all) if (m.route >= 0) is(m);
+  for (const auto& m : all) if (m.route < 0) is(m);   // (SIDECHAIN has the name, and the tap)
+  for (const bool hand : { true, false }) for (const auto& m : all) if (m.route >= 0 && (m.sign == eui::Move::Hand) == hand) is(m);   // (then what a hand did)
   if (n != moves_.size()){ moves_.resize(n); other = true; }
+  {   // the line, when a hand's moves are one of them
+    int l = -1; for (const auto& m : moves_) if (l < 0) l = moves::lane(m.src); const euclid::MotionLine* q = l >= 0 ? E.motionOf(r, l) : nullptr; std::vector<float> now;
+    if (q) for (int k = 0; k <= 32; k++) now.push_back((float)q->at(k / 32.0));
+    if (now != line_){ line_ = std::move(now); other = true; }
+    const float at = q && A.heard.playing ? (float)E.motionAt(r, l, A.heardNow()) : -1; if (std::abs(at - along_) > 0.01f){ along_ = at; other = true; }
+    if (const bool w = l >= 0 && E.motionHeld(r, l); w != writing_){ writing_ = w; other = true; }
+  }
   if (on_){   // the one in hand: still there, and how much (an undo may have changed it)
     double a = 0; bool there = ring_ == r && gen_ == A.patternGen() && r < (int)E.rings.size() && r < (int)S.rings.size();
     if (there && of_.route < 0){ there = S.rings[(size_t)r].dkBy == of_.from; a = S.rings[(size_t)r].dk; }
@@ -36,6 +44,42 @@ bool Moved::pull(const Param& p, const Engine& E, const Sound& S){
     if (!there){ on_ = false; other = true; } else if (a != amount_){ amount_ = a; other = true; }
   }
   return other;
+}
+bool Writes::begin(const Param& p, Component& c){
+  auto& A = App::get(); on_ = false; if (!A.recMoves || !A.playing() || (p.macro < 0 && p.dst.empty())) return false;
+  const int r = p.macro >= 0 ? -1 : A.sel; bool can = r < 0, room = true;
+  if (!can) A.read([&](const Engine& E, const Sound& S){ euclid::ModRoute q; q.s = "mo0"; q.d = p.dst; can = moves::reaches(E, S, r, q); room = E.motionRoom(r, p.dst); });
+  if (can && !room) if (auto* h = c.findParentComponentOfClass<LineHost>()) h->noRoom(c);
+  if (!can || !room) return false;
+  A.gesture(); lane_ = -1;
+  A.edit([&](Engine& E, Sound& S){
+    lane_ = r < 0 ? p.macro : E.motionLane(r, p.dst, true); if (lane_ < 0) return;
+    knob_ = p.get(E, S); span_ = r < 0 ? 1 : p.spanOf ? p.spanOf(E, S) : p.span; double a = 1;
+    if (r >= 0) for (const auto& q : E.rings[(size_t)r].mod.routes) if (moves::lane(q.s) == lane_ && q.d == p.dst) a = q.a;
+    from_ = at_ = jlimit(p.lo, p.hi, knob_ + E.motionNow(r, lane_, S.now()) * a * span_); }, false);
+  if (lane_ < 0 || span_ == 0) return false;
+  ring_ = r; of_ = A.loads(); on_ = true; crash::crumb("moves: writes " + p.label); to(p, from_); return true;
+}
+void Writes::to(const Param& p, double v){
+  if (!on_) return; auto& A = App::get(); if (A.loads() != of_) return;   // (another pattern: nothing under this finger is it. Another part of this one: it writes on, there)
+  v = jlimit(p.lo, p.hi, v); if (p.step > 0) v = p.lo + std::round((v - p.lo) / p.step) * p.step; at_ = v;
+  const int r = ring_, l = lane_, bars = A.moveBars; const bool same = r < 0 || r == A.sel;
+  A.edit([&, r, l, bars](Engine& E, Sound& S){ if (same) knob_ = p.get(E, S); double u = (v - knob_) / span_; if (p.up) u = jlimit(0.0, 0.95, u); E.motionHand(r, l, u, bars); }, false);   // (a part has an octave of its own: from where it stands there)
+}
+void Writes::end(){
+  if (!on_) return; on_ = false; auto& A = App::get(); if (A.loads() != of_) return;
+  const int r = ring_, l = lane_; A.edit([=](Engine& E, Sound&){ E.motionLet(r, l); }, false);
+}
+bool Moved::opens(Component& c, const Param& p) const {
+  if (on_ || !any() || first().sign != eui::Move::Hand) return false; auto* h = c.findParentComponentOfClass<LineHost>(); if (!h) return false; const Param q = p; h->openLine(q, App::get().sel); return true;
+}
+void Moved::drawLine(Graphics& g, Rectangle<float> r) const {
+  if (line_.size() < 2) return; const Colour c = writing_ ? Writes::red() : Colours::white; float top = 0.12f; for (float v : line_) top = jmax(top, std::abs(v));
+  auto y = [&](float v){ return r.getCentreY() - v / top * (r.getHeight() / 2 - 1); }; auto x = [&](float u){ return r.getX() + u * r.getWidth(); };
+  g.setColour(c.withAlpha(0.2f)); g.fillRect(r.getX(), r.getCentreY() - 0.5f, r.getWidth(), 1.f);
+  Path w; for (size_t k = 0; k < line_.size(); k++){ const float a = x((float)k / (float)(line_.size() - 1)); if (k == 0) w.startNewSubPath(a, y(line_[k])); else w.lineTo(a, y(line_[k])); }
+  g.setColour(c.withAlpha(0.75f)); g.strokePath(w, PathStrokeType(1.4f, PathStrokeType::curved, PathStrokeType::rounded));
+  if (along_ >= 0){ const float f = along_ * (float)(line_.size() - 1); const size_t k = jmin((size_t)f, line_.size() - 2); g.setColour(c); g.fillEllipse(Rectangle<float>(5, 5).withCentre({ x(along_), y(line_[k] + (f - (float)k) * (line_[k + 1] - line_[k])) })); }
 }
 bool Moved::tick(const Param& p, double v){
   bool other = false; if (on_ && Time::getMillisecondCounter() - at_ > BACK){ on_ = false; other = true; }
@@ -47,7 +91,7 @@ bool Moved::tick(const Param& p, double v){
     static const std::pair<const char*, int> LOCKS[] = { { "s.ti", 0 }, { "s.co", 1 }, { "s.ha", 2 }, { "s.dc", 3 }, { "s.sh", 3 }, { "s.m", 4 }, { "s.sz", 0 }, { "s.sp", 1 }, { "s.tm", 2 }, { "s.dn", 3 } };
     for (auto& [d, k] : LOCKS) if (p.dst == d && L.lock[k] >= 0) from = k == 4 ? jmin(p.hi, std::floor(L.lock[k] * (p.hi + 1))) : (double)L.lock[k];
     double by = p.up ? jlimit(0.0, 0.95, sum) * span_ : sum * span_; if (p.whole) by = std::floor(by + 0.5);
-    m = from + by; if (p.dst == "a.lv") m = jlimit(0.0, 1.5 / 0.8, m) * (1 - duck);   // (RingProc::vals, and DUCK on what comes out of it)
+    m = from + by; if (p.dst == "a.lv") m = jlimit(0.0, 1.5 / 0.8, m) * (1 - duck);   // (RingProc::vals, and SIDECHAIN on what comes out of it)
     m = jlimit(p.lo, p.hi, m);
   }
   mark_ = m; if (std::abs(m - shown_) > (p.hi - p.lo) * 0.0015){ shown_ = m; other = true; }
@@ -70,10 +114,20 @@ void nameOf(Graphics& g, Rectangle<float> r, const String& label, const Moved& m
     if (under) g.fillRect(Rectangle<float>(a.getX(), a.getCentreY() + 7.f, jmin(a.getWidth(), w + sp * (float)jmax(0, s.length() - 1)), 1.f)); };
   auto top = r.removeFromTop(r.getHeight() / 2);
   if (m.turned()){ line(top, m.of().all() + String(CharPointer_UTF8(" \xe2\x86\x92")), m.of().colour(), false); line(r, m.of().what, m.of().colour(), true); }
-  else { if (page){ g.setColour(ink); g.setFont(eui::theme().ui(13, 500)); g.drawFittedText(label, top.toNearestInt(), Justification::centredLeft, 1, 0.75f); } else line(top, label.toUpperCase(), ink, false); line(r, m.name(), m.first().colour(), true); }
+  else { if (page){ g.setColour(ink); g.setFont(eui::theme().ui(13, 500)); g.drawFittedText(label, top.toNearestInt(), Justification::centredLeft, 1, 0.75f); } else line(top, label.toUpperCase(), ink, false);
+    auto wide = [&](const Font& w, const String& s, float sp){ return GlyphArrangement::getStringWidth(w, s) + sp * (float)s.length(); }; String n = m.name(); if (wide(f, n, 0) > r.getWidth()) n = n.replace(" +", "+");
+    if (m.line()){   // the line itself, small: beside the label, so that AUTOMATION under it has all the room; a long label, and it's beside that
+      const float up = top.getWidth() - (page ? wide(eui::theme().ui(13, 500), label, 0) : wide(f, label.toUpperCase(), 1.6f)) - 6, down = r.getWidth() - wide(f, n, 0.4f) - 6; auto a = up >= 14 || up >= down ? top : r; if (const float w = jmin(34.f, jmax(up, down)); w >= 14) m.drawLine(g, a.removeFromRight(w).reduced(0, 1)); }
+    line(r, n, m.first().colour(), true); }
 }
 
 // ----- Btn -----
+// a whole sentence on a key: on two lines where one is too narrow for it
+static String inTwo(const Font& f, const String& s, Rectangle<int> r){
+  if (s.length() < 24 || s.containsChar('\n') || r.getHeight() < 30 || GlyphArrangement::getStringWidth(f, s) <= (float)r.getWidth()) return s;
+  int at = -1; for (int p = s.indexOfChar(' '); p > 0; p = s.indexOfChar(p + 1, ' ')) if (at < 0 || std::abs(2 * p - s.length()) < std::abs(2 * at - s.length())) at = p;
+  return at < 0 ? s : s.substring(0, at) + "\n" + s.substring(at + 1);
+}
 // Graphite: rounded keys on the screen; on is white with dark ink (or the button's own colour), Tab a chip in a row
 void Btn::paintGraphite(Graphics& g){
   const auto& t = eui::theme();
@@ -106,7 +160,7 @@ void Btn::paintGraphite(Graphics& g){
       auto top = tr.removeFromTop(tr.getHeight() / 2 + 4);
       g.drawFittedText(text, top, Justification::centredBottom, 1, 0.6f);
       g.setColour(active ? ink.withAlpha(0.7f) : look::dim); g.setFont(t.mono(9.5f, 500)); g.drawFittedText(sub, tr, Justification::centredTop, 1, 0.75f);
-    } else g.drawFittedText(text, tr, Justification::centred, 1, 0.6f);
+    } else { const String s = inTwo(g.getCurrentFont(), text, tr); g.drawFittedText(s, tr, Justification::centred, s.containsChar('\n') ? 2 : 1, 0.6f); }
   }
 }
 void Btn::paint(Graphics& g){
@@ -139,7 +193,8 @@ void Btn::paint(Graphics& g){
       auto top = tr.removeFromTop(tr.getHeight() / 2 + 4);
       g.drawText(text, top, Justification::centredBottom, true);
       g.setColour(look::dim); g.setFont(look::mono(10)); g.drawText(sub, tr, Justification::centredTop, true);
-    } else g.drawText(text, tr, Justification::centred, true);
+    } else if (const String s = inTwo(g.getCurrentFont(), text, tr); s.containsChar('\n')) g.drawFittedText(s, tr, Justification::centred, 2, 0.6f);
+    else g.drawText(text, tr, Justification::centred, true);
   }
 }
 void Btn::mouseDown(const MouseEvent&){
@@ -180,7 +235,7 @@ void ValueBar::paintGraphite(Graphics& g){
   const auto tr = track(); const float lw = tr.getX() - r.getX(), vw = r.getRight() - tr.getRight() - 10; const bool turned = named() && moved.turned();
   if (named() && moved.shows()) nameOf(g, r.withWidth(lw - 8), p.label, moved, look::dim, true);
   else { g.setColour(look::dim); g.setFont(t.ui(13, 500)); g.drawFittedText(p.label, r.withWidth(lw - 8).toNearestInt(), Justification::centredLeft, 1, 0.75f); }
-  g.setColour(look::text); g.setFont(t.mono(12.5f, 500)); g.drawFittedText(turned ? moved.value() : fmtValue(p, v_), r.withTrimmedLeft(r.getWidth() - vw).toNearestInt(), Justification::centredRight, 1, 0.75f);
+  g.setColour(look::text); g.setFont(t.mono(12.5f, 500)); g.drawFittedText(turned ? moved.value() : fmtValue(p, writes.on() ? writes.at() : v_), r.withTrimmedLeft(r.getWidth() - vw).toNearestInt(), Justification::centredRight, 1, 0.75f);
   g.setColour(look::line); g.fillRoundedRectangle(tr, 2);
   const double lo = turned ? moved.lo() : p.lo, hi = turned ? 1 : p.hi, a = jlimit(0.0, 1.0, ((turned ? moved.amount() : v_) - lo) / jmax(1e-9, hi - lo));
   const bool bip = lo < 0 && hi > 0;
@@ -198,8 +253,8 @@ Rectangle<float> ValueBar::track() const {
   return { r.getX() + lw, r.getCentreY() - 2, r.getWidth() - lw - vw - 10, 4 };
 }
 void ValueBar::paintMark(Graphics& g, float knob){
-  if (!moved.any()) return;
-  const Colour c = moved.first().colour(); const auto t = track(); const float x = at(moved.mark()), y = t.getCentreY();
+  const bool mac = macLine_ && macMark_ >= 0, w = writes.on(); if (!moved.any() && !mac && !w) return;
+  const Colour c = w ? Writes::red() : mac ? Colours::white : moved.first().colour(); const auto t = track(); const float x = at(w ? writes.at() : mac ? (double)macMark_ : moved.mark()), y = t.getCentreY();
   if (std::abs(x - knob) > 1){ g.setColour(c.withAlpha(0.45f)); g.fillRect(Rectangle<float>(jmin(x, knob), y - 1.5f, std::abs(x - knob), 3)); }
   const auto m = Rectangle<float>(3, 24).withCentre({ x, y }); g.setColour(Colour(0xe0050506)); g.fillRoundedRectangle(m.expanded(1.5f), 2.5f); g.setColour(c); g.fillRoundedRectangle(m, 1.5f);
 }
@@ -227,16 +282,23 @@ void ValueBar::mouseDrag(const MouseEvent& e){
     const int dx = std::abs(e.getDistanceFromDragStartX()), dy = std::abs(e.getDistanceFromDragStartY());
     if (dx < 6 && dy < 6) return;
     axis_ = dx >= dy ? 1 : 2;
-    if (axis_ == 1) App::get().gesture();
+    if (axis_ == 1 && !(!(named() && moved.turned()) && takes())) App::get().gesture();
   }
   if (axis_ != 1) return;
   const double fine = e.mods.isShiftDown() ? 0.2 : 1.0;
   const double by = e.getDistanceFromDragStartX() / (double)jmax(60, getWidth()) * fine;
+  if (writes.on()){ writes.to(p, v0_ + by * (p.hi - p.lo)); repaint(); return; }
   if (named() && moved.turned()){ const double was = moved.amount(); moved.set(v0_ + by * (1 - moved.lo())); if (moved.amount() != was) repaint(); return; }
   setValue(v0_ + by * (p.hi - p.lo));
 }
+bool ValueBar::takes(){ if (!writes.begin(p, *this)) return false; v0_ = writes.from(); return true; }
+bool ValueBar::macTick(){
+  const auto& st = App::get().heard; const uint8_t bit = (uint8_t)(1u << p.macro); const bool line = (st.macroMo | st.macroRec) & bit; const float m = line && st.playing ? st.macroNow[p.macro] : -1;
+  if (line == macLine_ && std::abs(m - macMark_) < 0.002f) return false; macLine_ = line; macMark_ = m; return true;
+}
 void ValueBar::mouseUp(const MouseEvent& e){
-  if (onName_ && axis_ == 0 && getLocalBounds().contains(e.getPosition())){ moved.tap(); crash::crumb(moved.turned() ? "how much " + moved.of().words() : String("the control again")); repaint(); }
+  if (writes.on()){ writes.end(); repaint(); return; }
+  if (onName_ && axis_ == 0 && getLocalBounds().contains(e.getPosition())){ if (moved.opens(*this, p)) return; moved.tap(); crash::crumb(moved.turned() ? "how much " + moved.of().words() : String("the control again")); repaint(); }
   else if (named() && moved.turned()) moved.touch();
   else if (p.hear && axis_ == 1) App::get().audition(App::get().sel);
 }
@@ -278,8 +340,9 @@ void Fader::paint(Graphics& g){
   }
 }
 void Fader::mouseDrag(const MouseEvent& e){
-  if (axis_ == 0){ axis_ = 1; App::get().gesture(); }
+  if (axis_ == 0){ axis_ = 1; if (!takes()) App::get().gesture(); }
   const int h = jmax(40, getHeight() - (caption.isNotEmpty() ? 30 : 0));
+  if (writes.on()){ writes.to(p, v0_ - e.getDistanceFromDragStartY() / (double)h * (p.hi - p.lo)); repaint(); return; }
   setValue(v0_ - e.getDistanceFromDragStartY() / (double)h * (p.hi - p.lo));
 }
 

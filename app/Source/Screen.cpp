@@ -1,5 +1,7 @@
 #include "Screen.h"
 #include "WaveView.h"
+#include "LineView.h"
+#include "WhatMoves.h"
 #include "KeyRows.h"
 #include "Crash.h"
 #include "Phone.h"
@@ -28,6 +30,7 @@ void HwKey::paint(Graphics& g){
     if (dot.getAlpha()){ g.setColour(dot.withAlpha(active ? 1.f : 0.6f)); g.fillRoundedRectangle(r.reduced(6, 0).removeFromBottom(3).translated(0, -3), 1.5f); }   // its colour (a macro's, as on the rings)
     g.setColour(active ? Colours::white : t.quiet); g.setFont(t.mono(fontSize - 1, 600));
     eui::spaced(g, text, r, Justification::centred, 1.f);
+    if (moved){ Path w; const float x = r.getCentreX() - 8, y = r.getY() + 6; w.startNewSubPath(x, y + 1); w.cubicTo(x + 5, y - 4, x + 9, y + 5, x + 16, y - 1); g.setColour(Colours::white); g.strokePath(w, PathStrokeType(1.4f, PathStrokeType::curved, PathStrokeType::rounded)); }
     return;
   }
   const float edge = 3, drop = down_ ? 2.f : 0.f;
@@ -65,6 +68,7 @@ void HwKey::paint(Graphics& g){
   if (level >= 0){ auto b = face.reduced(9, 0).removeFromBottom(7).withTrimmedBottom(4); g.setColour(Colours::white.withAlpha(0.18f)); g.fillRoundedRectangle(b, 1.5f); g.setColour(t.accent.withAlpha(waits ? 0.35f : 1.f)); g.fillRoundedRectangle(b.withWidth(b.getWidth() * jlimit(0.f, 1.f, level)), 1.5f); }
   if (kind == Scene && active){ g.setColour(t.accent); g.drawRoundedRectangle(face.reduced(2), 7.5f, 2); }
   else if (queued){ g.setColour(t.accent.withAlpha(0.55f)); g.drawRoundedRectangle(face.reduced(2), 7.5f, 2); }
+  if (armed){ const auto d = Rectangle<float>(6, 6).withCentre({ face.getRight() - 9, face.getY() + 9 }); g.setColour(Writes::red().withAlpha(0.35f)); g.fillEllipse(d.expanded(2)); g.setColour(Writes::red()); g.fillEllipse(d); }   // (MOVES is lit)
   ink = active ? Colours::white : (kind == Scene ? t.print : t.text);
   auto tr = face.reduced(10, 0);
   if (icon){
@@ -201,7 +205,7 @@ void HwFader::paint(Graphics& g){
     if (named() && moved.shows()) nameOf(g, lab.withTrimmedRight(4), p.label, moved, t.quiet);
     else if (labelSize >= 12) rows::label(g, p.label, lab.withTrimmedRight(4), t.quiet); else printed(g, p.label, lab, t.quiet, labelSize, Justification::centredLeft);
     auto val = r.removeFromRight(p.label.isEmpty() ? 46.f : 58.f);   // the value, as it is now
-    g.setColour(t.text); g.setFont(t.mono(12, 600)); g.drawText(turned ? moved.value() : fmtOf(p, v_), val, Justification::centredRight, false);
+    g.setColour(t.text); g.setFont(t.mono(12, 600)); if (writes.on()) g.setColour(Writes::red()); g.drawText(turned ? moved.value() : fmtOf(p, writes.on() ? writes.at() : v_), val, Justification::centredRight, false);
     const auto track = this->track(); const float u = turned ? (float)jlimit(0.0, 1.0, (moved.amount() - moved.lo()) / (1 - moved.lo())) : a;
     g.setColour(Colour(0xff0E0F11)); g.fillRoundedRectangle(track, 4);
     const float x = track.getX() + u * track.getWidth();
@@ -210,7 +214,7 @@ void HwFader::paint(Graphics& g){
     g.setColour(Colour(0xff050506)); g.fillRoundedRectangle(knob.translated(0, 2), 4);
     g.setColour(t.keyHi); g.fillRoundedRectangle(knob, 4);
     g.setColour(turned ? moved.of().colour() : t.accent); g.fillRect(knob.withSizeKeepingCentre(2, knob.getHeight() - 8));
-    if (named() && !turned) paintMark(g, x);
+    if ((named() || p.macro >= 0) && !turned) paintMark(g, x);
   }
 }
 
@@ -316,6 +320,7 @@ void TopBar::tick(){
   const String n = (v.pattern.isNotEmpty() ? v.pattern : String("Untitled")) + juce::String(juce::CharPointer_UTF8("  \xc2\xb7  ")) + v.key;
   if (n != name_){ name_ = n; repaint(); }
   const String p = App::get().playing() ? "STOP" : "PLAY";
+  play.armed = App::get().recMoves; if (play.wasArmed != play.armed){ play.wasArmed = play.armed; play.repaint(); }
   if (play.text != p){ play.text = p; play.setActive(App::get().playing()); play.repaint(); }
   undo.setAlpha(App::get().canUndo() ? 1.f : 0.45f);
   rec.setActive(App::get().recording());
@@ -502,7 +507,7 @@ FaderBank::FaderBank(){
     f_[(size_t)k]->upright = false; addChildComponent(*f_[(size_t)k]); f_[(size_t)k]->addMouseListener(this, false);
     HwKey& K = k_[(size_t)k]; K.kind = HwKey::Seg; K.text = k == 0 ? "TENSION" : "M" + String(k); K.fontSize = 13; addAndMakeVisible(K);   // (12 px)
     if (k > 0) K.dot = T().knob(k - 1);
-    K.onClick = [this, k]{ setActive(k); };
+    K.onClick = [this, k]{ if (k > 0 && k == active && onAgain) onAgain(k - 1); else setActive(k); };
   }
   setActive(0);
 }
@@ -667,7 +672,8 @@ Rectangle<float> Ribbon::xyArea() const { return showXY ? getLocalBounds().toFlo
 void Ribbon::tick(){
   const View& v = App::get().view;
   const juce::uint32 now = Time::getMillisecondCounter();
-  if (v.bar != forBar_ || now - lastAsk_ > 2000){ const bool bar = v.bar != forBar_; forBar_ = v.bar; lastAsk_ = now; auto next = App::get().chordsAhead(v.bar, 4);
+  const juce::uint32 gen = App::get().patternGen();   // (another pattern may well be at the same bar: a stopped one always is)
+  if (v.bar != forBar_ || gen != forGen_ || now - lastAsk_ > 2000){ const bool bar = v.bar != forBar_; forBar_ = v.bar; forGen_ = gen; lastAsk_ = now; auto next = App::get().chordsAhead(v.bar, 4);
     const bool same = !bar && next.size() == chords_.size() && std::equal(next.begin(), next.end(), chords_.begin(), [](const App::ChordAt& a, const App::ChordAt& b){ return a.name == b.name && a.bar == b.bar && a.bars == b.bars && a.idx == b.idx; }); chords_ = std::move(next); if (!same) repaint(); }
 }
 void Ribbon::frame(const LiveState& s){
@@ -798,6 +804,8 @@ void Legend::paint(Graphics& g){
     }
     g.setColour((sel ? Colours::white : t.text).withMultipliedAlpha(al)); g.setFont(t.ui(12, 800));
     ringName(g, rv.name.toUpperCase(), in, mutes && tight() ? LAMP + 2 : 0.f);
+    if (std::any_of(rv.moves.begin(), rv.moves.end(), [](const eui::Move& m){ return m.sign == eui::Move::Hand; })){   // a hand's moves in the block it's on
+      Path w; const float x = face.getCentreX() - 11, y = face.getBottom() - 5.5f; w.startNewSubPath(x, y + 1); w.cubicTo(x + 7, y - 5, x + 11, y + 6, x + 22, y - 1.5f); g.setColour(Colours::white.withAlpha(0.9f * al)); g.strokePath(w, PathStrokeType(1.5f, PathStrokeType::curved, PathStrokeType::rounded)); }
     if (mutes){   // its lamp: muted (orange), solo (white)
       auto lr = lampArea(i).expanded(3);
       g.setColour(rv.mute ? t.accent : rv.solo ? Colours::white : Colour(0xff17181B)); g.fillEllipse(lr.reduced(3));
@@ -900,6 +908,18 @@ void RingCount::paint(Graphics& g){
   auto sign = [&](bool plus, bool can){ const auto c = Point<float>(plus ? r.getRight() - w / 2 : r.getX() + w / 2, r.getCentreY()); g.setColour(can ? t.sText : Colour(0xff4A4D55)); g.fillRect(Rectangle<float>(12, 2).withCentre(c)); if (plus) g.fillRect(Rectangle<float>(2, 12).withCentre(c)); };
   sign(false, n_ > 4); sign(true, n_ < euclid::MAX_RINGS);
 }
+void MovesKey::put(Rectangle<int> f, bool on, bool playing, bool writing){
+  const auto b = f.expanded(6); if (b != getBounds()) setBounds(b); setVisible(true);
+  if (on != on_ || playing != playing_ || writing != writing_){ on_ = on; playing_ = playing; writing_ = writing; repaint(); }
+}
+void MovesKey::paint(Graphics& g){
+  const auto& t = T(); const auto r = face().toFloat(); const Colour red = Writes::red(); const bool small = r.getWidth() < 60;
+  g.setColour(down_ ? t.keyHi : writing_ ? red.withAlpha(0.35f).overlaidWith(Colour(0x6017181C)) : Colour(0xff17181C)); g.fillRoundedRectangle(r, 10);
+  g.setColour(on_ ? red : Colour(0xff4A4D55)); g.drawRoundedRectangle(r.reduced(on_ ? 1.f : 0.75f), 10, on_ ? 2.f : 1.5f);
+  const auto d = Rectangle<float>(9, 9).withCentre({ small ? r.getCentreX() : r.getX() + 16, r.getCentreY() });
+  if (on_){ g.setColour(red.withAlpha(0.3f)); g.fillEllipse(d.expanded(3.5f)); g.setColour(red); g.fillEllipse(d); } else { g.setColour(t.sQuiet); g.drawEllipse(d.reduced(0.5f), 1.6f); }
+  if (!small){ g.setColour(on_ ? Colours::white : t.sText); g.setFont(t.mono(12, 600)); g.drawText("AUTOMATE", r.withTrimmedLeft(28), Justification::centredLeft, false); }
+}
 void MoreMoves::paint(Graphics& g){
   const auto r = Rectangle<float>(32, 24).withCentre(getLocalBounds().toFloat().getCentre()); g.setColour(down_ ? T().keyHi : T().sRaised); g.fillRoundedRectangle(r, 7); g.setColour(T().sTrack); g.drawRoundedRectangle(r.reduced(0.5f), 7, 1);
   g.setColour(T().sText); g.setFont(T().mono(12, 600)); g.drawText("+" + String(n), r, Justification::centred, false);
@@ -971,7 +991,7 @@ Context::Context(){
 }
 void Context::sizePerform(){
   if (performVp_.isVisible() && performVp_.getWidth() > 0 && perform_.getWidth() != performVp_.getWidth() - 6){
-    perform_.setSize(performVp_.getWidth() - 6, jmax(performVp_.getHeight(), 760)); perform_.resized(); }
+    perform_.setSize(performVp_.getWidth() - 6, jmax(performVp_.getHeight(), 760 + (Perform::twoRows(performVp_.getWidth() - 6) ? 52 : 0))); perform_.resized(); }
 }
 Component* Context::page(int i){
   if (master){ Component* P[4] = { &harmony, &mix, &song, &performVp_ }; return P[jlimit(0, 3, i)]; }
@@ -1284,7 +1304,7 @@ void RingPanel::keepText(){   // the key, or for a moment why it can't
   if (!keep_) return;
   const bool say = saidAt_ != 0 && Time::getMillisecondCounter() - saidAt_ < 1600; if (!say) saidAt_ = 0;
   const bool two = keep_->getWidth() < 260;
-  const String s = say ? (reply_ ? "ITS NOTES ARE\nANOTHER RING'S" : "NOTHING PLAYED\nYET") : String("KEEP WHAT IT\nJUST PLAYED"), w = two ? s : s.replace("\n", " ");
+  const String s = say ? (reply_ ? "ITS NOTES ARE\nANOTHER RING'S" : "NOTHING PLAYED\nYET") : String("CAPTURE WHAT\nIT PLAYED"), w = two ? s : s.replace("\n", " ");
   if (keep_->text != w){ keep_->text = w; keep_->repaint(); }
   keep_->setAlpha(reply_ && !say ? 0.45f : 1.f);
 }
@@ -1372,8 +1392,8 @@ void RingPanel::headText(){
 }
 void RingPanel::tick(){
   const int i = App::get().sel;
-  String sig = String(face) + "|" + String(lane) + (inside ? "i" : "") + "|" + String(lockRing) + "." + String(lockStep) + "|" + String(i) + "|" + String((int64)App::get().patternGen());
-  bool reply = false;
+  String sig = String(face) + "|" + String(lane) + (inside ? "i" : "") + "|" + String(lockRing) + "." + String(lockStep) + "|" + String(i) + "|" + String((int64)App::get().loads());
+  const String part((int64)App::get().patternGen()); bool reply = false;
   App::get().read([&](const Engine& E, const Sound& S){
     if (i < 0 || i >= (int)E.rings.size()) return;
     const Ring& t = E.rings[(size_t)(editing() && lockRing < (int)E.rings.size() ? lockRing : i)];
@@ -1384,7 +1404,10 @@ void RingPanel::tick(){
     if (editing() && lockRing < (int)S.rings.size()) sig << (S.rings[(size_t)lockRing].hasSyn ? S.rings[(size_t)lockRing].syn.k : std::string("k"));
   });
   reply_ = reply;
-  if (!built_ || (sig != sig_ && !App::get().previewing())){ sig_ = sig; built_ = true; build(); }   // (something tried on the ring: only once it's kept)
+  if (built_ && part != part_ && loads_ == App::get().loads()){   // a song went on to another part: a control that's in hand stays there till the finger lets go
+    const bool writes = std::any_of(getChildren().begin(), getChildren().end(), [](Component* c){ auto* v = dynamic_cast<ValueBar*>(c); auto* n = dynamic_cast<rows::NumRow*>(c); return (v && v->writes.on()) || (n && n->writes.on()); });
+    if (writes || (sig == sig_ && isMouseButtonDown(true))) return; }
+  if (!built_ || ((sig != sig_ || part != part_) && !App::get().previewing())){ sig_ = sig; part_ = part; loads_ = App::get().loads(); built_ = true; build(); }   // (something tried on the ring: only once it's kept)
   if (editing()) headText(); else if (face == 0) keepText();
 }
 
@@ -1394,10 +1417,12 @@ static std::vector<Screen*>& screens();
 Screen::Screen() : rings(App::get().live){
   App::get().watch(this); screens().push_back(this);
   bank = std::make_unique<FaderBank>();
+  line = std::make_unique<LineView>(); addChildComponent(*line); line->onDone = [this]{ closeLine(); };
+  bank->onAgain = [this](int k){ if (line_ && line->ring() < 0) closeLine(); else openLine(globalP("M" + String(k + 1), "m" + std::to_string(k + 1)), -1); };
   bank->onTouch = [this](int k, bool down){ rings.touchMacro(k, down); };
   for (auto* c : std::initializer_list<Component*>{ &rings, &top, &deck, &ribbon, &letters, &song, &songKeys, &mix, &mixKeys, &mixKeys.when, &side, &legend, &ctx, &strip, &tabDeck, &tabCtx, &panel, &surface, bank.get(), &faceR, &pick, &faceN, &faceS, &more, &pageDone }) addChildComponent(c);
   bindWave();
-  for (auto* c : std::initializer_list<Component*>{ &moreMoves, &count, &quietWhy, &quietM, &quietS }) addChildComponent(c);
+  for (auto* c : std::initializer_list<Component*>{ &moreMoves, &count, &movesKey, &quietWhy, &quietM, &quietS }) addChildComponent(c);
   moreMoves.onTap = [this]{ openPage(1); ctx.setTab(3); };   // (••• > MOD)
   for (auto* k : { &quietM, &quietS }){ const bool s = k->solo; k->onLand = [this, s]{ quietLand(s); }; k->onGone = [this, s](bool taken){ quietGone(s, taken); }; }
   addChildComponent(hint);
@@ -1420,7 +1445,7 @@ Screen::Screen() : rings(App::get().live){
   top.onSong = [this]{ if (song_ && live_) openSong(false); openSong(true); song.follow = true; };
   top.onPlay = [this]{ auto& A = App::get(); if (!song_ || A.playing()) return; if (live_){ if (A.view.pieceOn) A.takeOver(); } else { A.playPiece(true, song.picked); song.follow = true; } };   // (PLAY under SONG: the song, from the picked section; under LIVE what each ring is on)
   top.onLens = [this](int l){ if (l == 2){ openSong(true); return; } if (song_){ openSong(false); rings.setZoom(l); return; } const int z = rings.zoom(); const bool inRing = z == 2 || z == 3; if (l && inRing){ rings.toRow(); return; } if (l && z == 1) rings.openRow(false); rings.setZoom(l ? 1 : inRing ? 3 : 0); };   // (a ring in hand stays in hand: its row, or big)
-  top.onBack = [this]{ setLock(-1, -1); rings.setZoom(rings.zoom() == 2 ? 1 : 0); };
+  top.onBack = [this]{ line_ = false; setLock(-1, -1); rings.setZoom(rings.zoom() == 2 ? 1 : 0); };
   top.onRing = [this](int i){ if (strip.lockRing >= 0 && i != strip.lockRing) setLock(-1, -1); if (i != App::get().sel && shown >= 0) setFace(-1); toRing(i); };
   rings.onGen = [](int i, int d){
     App::get().edit([i, d](Engine& E, Sound&){
@@ -1528,7 +1553,9 @@ Screen::Screen() : rings(App::get().live){
   strip.onUnlock = [this]{ setLock(-1, -1); };
   top.onPatterns = [this]{ showPatterns(); };
   deck.onMore = [this]{ setLock(-1, -1); setMaster(true); ctx.setTab(3); sheet = 2; resized(); };
-  deck.onKeep = [this](int){ rings.flash(); };
+  deck.onKeep = [this](int){ rings.flash(); }; rings.keptWord = "CAPTURED AS STEPS"; rings.keptY = 60;   // (under how many rings, and AUTOMATE)
+  movesKey.onTap = [this]{ auto& A = App::get(); A.recMoves = !A.recMoves; phone::tick(); crash::crumb(A.recMoves ? "moves on" : "moves off"); placeQuiet();
+    hint.brief(A.recMoves ? A.playing() ? "Now move any slider: this block records it" : "Press PLAY and move any slider: the block records it" : "Off: sliders are just sliders again", movesKey.getBounds().translated(0, movesKey.getHeight() + 40), getLocalBounds().reduced(8)); };   // (under it: PLAY is over it)
   count.onTap = [this](int by){ ringsBy(by); }; rings.corner = Rectangle<float>(3, 3, (float)RingCount::W, (float)RingCount::H);
   auto say = [this](const String& s, Component& over){   // over what it's about; on its side the parts lie under the top bar's keys, and it's said at the foot of the glass
     if (song_ && (&over == &letters || &over == &side)){ const auto g = (live_ ? (Component&)mix : (Component&)song).getBounds(); hint.brief(s, g.withTop(g.getBottom()), g.reduced(8)); return; }   // (SONG and LIVE: at the foot of the glass, however it lies)
@@ -1586,13 +1613,33 @@ void Screen::ringsBy(int by){
            count.getBounds().translated(0, count.getHeight() + 40), getLocalBounds().reduced(8)); hint.say({}, {}, {});   // (under it, for a moment)
   placeQuiet(); if (did) phone::tick();
 }
+void Screen::openLine(const Param& p, int ring){ line->open(p, ring); line_ = true; resized(); phone::tick(); }
+void Screen::noRoom(Component& c){   // under the control the finger's on (over it, at the foot of the screen): it only turned its knob
+  bool lanes = false; const int r = App::get().sel; App::get().read([&](const Engine& E, const Sound&){ int n = 0; if (r >= 0 && r < (int)E.rings.size()) for (int l = 0; l < euclid::MOTION_LANES; l++) n += std::any_of(E.rings[(size_t)r].mod.routes.begin(), E.rings[(size_t)r].mod.routes.end(), [l](const euclid::ModRoute& q){ return moves::lane(q.s) == l || moves::lane(q.v) == l; }); lanes = n >= euclid::MOTION_LANES; });
+  const auto b = getLocalArea(&c, c.getLocalBounds()); const bool below = b.getBottom() + 60 < getHeight();
+  hint.brief(lanes ? "Eight sliders a ring is the most" : "Sixteen things that move a ring is the most", below ? b.translated(0, b.getHeight() + 48) : b, getLocalBounds().reduced(8));
+}
+void Screen::closeLine(){ if (!line_) return; line_ = false; resized(); }
 void Screen::placeQuiet(){
   if (rings.isVisible() && rings.zoom() <= 1 && !keysUp() && !page) count.put(Rectangle<int>(RingCount::W, RingCount::H).withPosition(rings.getX() + 3, rings.getY() + 3), (int)App::get().view.rings.size());
   else count.setVisible(false);
+  { auto& A = App::get(); auto put = [&](Rectangle<int> f){ bool w = A.heard.macroRec != 0; for (int k = 0; k < A.heard.nRings; k++) w = w || A.heard.rings[k].moRec; movesKey.put(f, A.recMoves, A.playing(), w); };
+    const auto m = rings.quietKey(false, glass_); const auto at = rings.getPosition();
+    if (page || song_ || line_) movesKey.setVisible(false);
+    else if (count.isVisible()){ const int w = rings.zoom() == 1 || !zoomUi() ? (int)MovesKey::SMALL : (int)MovesKey::W; put(Rectangle<int>(w, MovesKey::H).withPosition(zoomUi() ? rings.getRight() - 3 - w : count.getRight() + 8, rings.getY() + 3)); }   // (GRID: its steps' numbers are there. A tablet: a ring's LFO is, and the circle is right beside)
+    else if (rings.zoom() == 1) movesKey.setVisible(false);   // (a row open: no room; PLAY says it's lit)
+    else if (zoomUi() && keysUp() && !m.isEmpty() && !glass_ && rings.zoom() != 3){   // the piano roll: beside the M, and why it's quiet beside that. No room for both: PLAY says it's lit
+      const auto f = m.toNearestInt().withWidth(MovesKey::SMALL).withX((int)m.getX() - 11 - MovesKey::SMALL); const auto& R = A.view.rings; const int i = A.sel; const bool mute = i >= 0 && i < (int)R.size() && R[(size_t)i].mute;
+      const bool other = !mute && i >= 0 && i < (int)R.size() && !R[(size_t)i].solo && std::any_of(R.begin(), R.end(), [](const auto& x){ return x.solo; });
+      const auto why = rings.quietWhy(false); const float word = GlyphArrangement::getStringWidth(T().mono(12, 600), mute ? "MUTED" : "SOLO");
+      if ((mute || other) && word <= why.getWidth() - 3 && (float)f.getX() - 9 - why.getX() < word) movesKey.setVisible(false); else put(f + at); }
+    else if (const auto c = rings.quietKey(false, true), d = rings.quietKey(true, true); zoomUi() && keysUp() && !c.isEmpty() && (rings.isVisible() || glass_))   // the big ring, or its wave: beside the M in the corner
+      put(Rectangle<int>(MovesKey::SMALL, MovesKey::H).withCentre({ (int)(d.getX() - c.getRight() < 20 ? d.getRight() : c.getRight()) + 12 + MovesKey::SMALL / 2, (int)c.getCentreY() }) + at);
+    else movesKey.setVisible(false); }
   {   // (and "+2", beside the open ring's cables)
-    const auto k = rings.moreKey(); moreMoves.put(k.toNearestInt() + rings.getPosition(), rings.isVisible() && !guide.isVisible() && !(page && layout() == Phone) ? k.isEmpty() ? 0 : rings.moreMoves() : 0); }
+    const auto k = rings.moreKey(); moreMoves.put(k.toNearestInt() + rings.getPosition(), rings.isVisible() && !guide.isVisible() && !(page && layout() == Phone) ? k.isEmpty() || line_ ? 0 : rings.moreMoves() : 0); }
   const View& v = App::get().view; const int i = App::get().sel, n = (int)v.rings.size(); const bool full = page != 0 && layout() == Phone;   // (on its side the ring stays beside its page, and its keys on it)
-  const bool here = zoomUi() && keysUp() && i >= 0 && i < n && !guide.isVisible() && (!full || page == 1);
+  const bool here = !line_ && zoomUi() && keysUp() && i >= 0 && i < n && !guide.isVisible() && (!full || page == 1);
   auto away = [this]{ for (auto* c : std::initializer_list<Component*>{ &quietM, &quietS, &quietWhy }) c->setVisible(false); };
   if (!full || !here) ctx.setHead(-1, false);
   if (!here){ away(); return; }
@@ -1611,7 +1658,9 @@ void Screen::placeQuiet(){
   const auto o = rings.getPosition(); const bool corner = wv || rings.zoom() == 3; const float dx = jlimit(2.f, 4.f, (s.getX() - m.getRight()) / 2);
   auto put = [&](QuietKey& k, Rectangle<float> f, bool on){ f += o.toFloat(); k.put(f.expanded(dx, 4).toNearestInt(), f, corner ? QuietKey::Glass : QuietKey::Head, on); };
   put(quietM, m, r.mute); put(quietS, s, r.solo);
-  auto a = w.toNearestInt() + o, big = a; if (corner && a.getBottom() > s.getY() + o.y) big.setBottom(jlimit(a.getBottom(), rings.getBottom() + 12, a.getY() + 44));   // (low between them: a finger may land on the glass's edge too)
+  auto a = w.toNearestInt() + o; if (corner && movesKey.isVisible() && movesKey.getBounds().reduced(6, 0).intersects(a.withHeight(jmax(20, a.getHeight())))){ const int cut = movesKey.getRight() - 4 - a.getX(); if (cut > 0 && cut * 2 < a.getWidth() - 40) a = a.reduced(cut, 0); }   // (AUTOMATE is beside the M)
+  if (!corner && movesKey.isVisible()) a.setRight(jlimit(a.getX(), a.getRight(), movesKey.getX()));
+  auto big = a; if (corner && a.getBottom() > s.getY() + o.y) big.setBottom(jlimit(a.getBottom(), rings.getBottom() + 12, a.getY() + 44));   // (low between them: a finger may land on the glass's edge too)
   else if (corner && a.getHeight() < 44) big.setTop(a.getBottom() - 44);   // (on its side, over them)
   quietWhy.put(big, a.toFloat().withTrimmedRight(corner ? 0.f : 3.f), says, can, corner ? Justification::centred : Justification::centredRight);
 }
@@ -1706,13 +1755,15 @@ void Screen::showGuide(){
   s.push_back({ "Ring keys", "Tap a ring's key to mute it, hold it to solo. The lit one is the ring you're shaping. Inside a ring, M and S do it: tap to keep it, or hold for just a moment.", [this, in]{ return in(legend); } });
   s.push_back({ "Tension and macros", "One fader, five jobs: TENSION pushes the harmony; M1 to M4 are your macros. Move one and the rings it moves light up and say what it turns.",
                 [this, in]{ return in(*bank); } });
-  s.push_back({ "What moves what", "Colour says who: a ring's own, a macro's own, green for the rest. Tap a name under a fader for how much. DUCK, in SOUND, makes a ring step back at each hit of another.",
+  s.push_back({ "Automation", "Records what your hand does to a slider. Light AUTOMATE, play, and move one: the block plays it again. Tap the word AUTOMATION on that slider to see the line, and draw it with a finger.",
+                [this, in]{ return movesKey.isVisible() ? getLocalArea(&movesKey, movesKey.face()) : in(rings); } });
+  s.push_back({ "What moves what", "Colour says who: a ring's own, a macro's own, green for the rest. Tap a name under a fader for how much. SIDECHAIN, in SOUND, makes a ring step back at each hit of another.",
                 [this, in]{ return in(rings); } });
   s.push_back({ "Parts", "+ keeps what you have and goes on with a copy: A, B, C. Tap a letter to go there on the next bar.",
                 [this, in]{ return in(letters); } });
-  s.push_back({ "Live and song", "SONG, on top, has two sides. LIVE: take each ring to any part's block, with as many fingers as you like. SONG: the parts in a row. KEEP makes a song of what you played.",
+  s.push_back({ "Live and song", "SONG, on top, has two sides. LIVE: take each ring to any part's block, with as many fingers as you like. SONG: the parts in a row. CAPTURE WHAT I PLAYED makes a song of it.",
                 [this, in]{ return in(top.zSong.isVisible() ? top.zSong : top.zRing); } });   // (a phone's third key on top, a tablet's fourth)
-  s.push_back({ "Perform", "FILL while held. DEJA VU loops what you just heard; KEEP turns it into steps. RANDOM shakes it up: hold it to go back, drag it sideways to keep it changing.",
+  s.push_back({ "Perform", "FILL while held. DEJA VU loops what you just heard; CAPTURE turns it into steps. RANDOM shakes it up: hold it to go back, drag it sideways to keep it changing.",
                 [this, in]{ return in(deck); } });
   s.push_back({ "Make it yours", "Try a demo from the menu: a genre each, its macros ready. EXPORT, in there too, makes audio and MIDI files of what you play. Anything you do comes back with the arrow.",
                 [this, in]{ return in(top.menu).getUnion(in(top.undo)); } });
@@ -1720,6 +1771,7 @@ void Screen::showGuide(){
 }
 bool Screen::back(){
   if (guide.isVisible()){ guide.finish(); return true; }
+  if (line_){ closeLine(); return true; }              // the line, large: the glass again
   for (auto* k : faces()) if (k->inHand()){ k->cancel(); return true; }
   if (surface.isOpen() && surface.owner()){ surface.owner()->cancel(); return true; }   // a key's tiles, or a list: closed, all as it was
   if (letters.isVisible() && letters.held() >= 0){ letters.shut(); return true; }   // a letter's own keys: the letters again
@@ -1859,6 +1911,8 @@ void Screen::resized(){
   if (!letters.isVisible()) letters.shut();
   glass_ = glass_ && doorOn(); panel.look.setActive(glass_);
   if (glass_){ const auto b = rings.getBounds(), m = rings.quietKey(false, true).toNearestInt(), s = rings.quietKey(true, true).toNearestInt(); rings.setVisible(false); wave->leave(b.getHeight() - m.getY() + 4, s.getX() - m.getRight() < 20 ? s.getRight() + 12 : 0); show(*wave, b); } else wave->cancel();
+  if (line_ && !(line->here() && rings.isVisible() && !page && !song_ && (line->ring() < 0 || (keysUp() && line->ring() == App::get().sel)))) line_ = false;   // (another ring, another page: it's gone)
+  if (line_){ const auto b = rings.getBounds(); rings.setVisible(false); line->put(b, b.getX(), layout() == Phone ? getWidth() - b.getRight() : 6); line->setVisible(true); line->toFront(false); }
   placeQuiet();
   if (!surface.isVisible()){ letGo(); pick.cancel(); }   // gone from the screen: whatever they had open or in hand goes with it
   repaint();
@@ -1871,13 +1925,14 @@ void Screen::tick(){
     const uint64_t of = i < v.rings.size() ? v.rings[i].movesOf : 0; if (of != movesOf_[i]){ movesOf_[i] = of; rings.moves[i] = i < v.rings.size() ? v.rings[i].moves : std::vector<eui::Move>(); }
     if (top.dots.isVisible() && (int)i < top.dots.n) rings.dotX[i] = getLocalPoint(&top.dots, top.dots.centre((int)i)).x - (float)rings.getX(); }
   rings.showMoves = App::get().showMoves;
+  for (int k = 0; k < 4; k++) if (const bool m = (App::get().heard.macroMo >> k) & 1u; bank->key(k + 1).moved != m){ bank->key(k + 1).moved = m; bank->key(k + 1).repaint(); }
   if (ticks_++ % 60 == 0) if (const bool a = phone::animations(); a != animated_) rings.dots = animated_ = a;
   // what the rings view can't read from the live view: names, the LFOs in use, the selected ring's lanes
   std::vector<eui::RingsView::RingInfo> info; eui::RingsView::Lanes ln;
   const int sel = App::get().sel;
-  App::get().read([&](const Engine& E, const Sound&){
+  App::get().read([&](const Engine& E, const Sound& S){
     for (int i = 0; i < (int)E.rings.size(); i++){
-      const Ring& t = E.rings[(size_t)i]; eui::RingsView::RingInfo I; I.name = App::ringName(i, t); I.kind = App::ownName(i, t.ch); if (const int p = E.ringPart(i); p != E.part() && p >= 0) I.block = blocks::letter(p);
+      const Ring& t = E.rings[(size_t)i]; eui::RingsView::RingInfo I; I.name = App::ringName(i, t, S); I.kind = App::ownName(i, t, S); if (const int p = E.ringPart(i); p != E.part() && p >= 0) I.block = blocks::letter(p);
       for (const auto& r : t.mod.routes){
         if (r.x) continue;
         const bool a = r.s == "lfo1" || r.v == "lfo1", b = r.s == "lfo2" || r.v == "lfo2";
@@ -1977,7 +2032,7 @@ void Screen::tick(){
     if (tabCtx.text != n){ tabCtx.text = n; tabCtx.repaint(); }
   }
   ribbon.frame(rings.state());
-  rhythmTick(); notesTick(); soundTick(); wave->watch(doorOn(), glass_); placeQuiet();
+  rhythmTick(); notesTick(); soundTick(); wave->watch(doorOn(), glass_); if (line_){ line->watch(); if (!line->here() || (line->ring() >= 0 && line->ring() != App::get().sel)) closeLine(); } placeQuiet();
 }
 void Screen::frame(){
   for (auto* k : faces()) if (!k->isOpen()) k->poll();   // (their own timers' part, which don't run in the checks. An open one is asked by its tiles' frames, as in the app)
@@ -2058,6 +2113,7 @@ bool Screen::clearAt(Point<int> p) const {
 }
 Rectangle<int> Screen::notBack() const {
   if (song_ && (song.isVisible() || mix.isVisible())){ auto b = (live_ ? (Component&)mix : (Component&)song).getScreenBounds().withHeight(SongView::TOP); const auto all = getScreenBounds(); b.setLeft(all.getX()); if (layout() == Phone) b.setRight(all.getRight()); return b; }   // SONG: its headers slide sideways
+  if (line_ && line->isVisible()){ auto b = line->localAreaToGlobal(line->area().toNearestInt().expanded(0, 10)); const auto all = getScreenBounds(); b.setLeft(all.getX()); if (layout() == Phone) b.setRight(all.getRight()); return b; }   // a line, large: it's drawn from its first beat on, and that's by the edge
   if (!faceR.isVisible()) return {};
   auto b = faceR.getScreenBounds().getUnion(more.getScreenBounds()); const auto all = getScreenBounds();
   if (surface.isOpen()) b = b.getUnion(surface.getScreenBounds());

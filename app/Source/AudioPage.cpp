@@ -1,4 +1,4 @@
-// MENU, Audio settings: where the sound goes, how much room it has there, and how often it ran dry. Plain words, and what's chosen is heard at once.
+// MENU, Audio settings: where the sound goes, how long its buffer is there, and how often it ran dry. Plain words, and what's chosen is heard at once.
 // JUCE's own page was here: lists of samples and hertz, and ways out that are for phone calls
 #include "Panels.h"
 #include "Phone.h"
@@ -29,11 +29,11 @@ void AudioPage::tick(){
   for (int i = 0; i < (int)ways.size(); i++) ways[(size_t)i]->setActive(keys[i] == A.wayOut());
   if (room.current != (int)A.room()){ room.current = (int)A.room(); room.repaint(); }
   const auto n = A.soundNow(); const String ms = String(n.ms) + " ms";
-  const String to = n.where.isEmpty() ? String("Now: " + ms + " of room") : "Now: " + n.where + ", " + ms + " of room";
+  const String to = n.where.isEmpty() ? String("Now: " + ms + " buffer") : "Now: " + n.where + ", " + ms + " buffer";
   const String what = A.room() == Room::Short ? "Quick under the finger. It may crackle when the phone has much to do."
                     : A.room() == Room::Long  ? "The safest. A touch is heard a little later."
-                    : n.grown ? "The sound ran dry here, so it took more room by itself."
-                    : "As much as this way out needs, and more by itself if the sound runs dry.";
+                    : n.grown ? "The sound ran dry here, so it made the buffer longer by itself."
+                    : "As long as this way out needs, and longer by itself if the sound runs dry.";
   const String more = n.quick ? String() : String("Bluetooth adds a delay of its own.");
   const String d = "DROPOUTS " + String(A.dropouts());
   if (other || to != now || what != about || more != extra || d != drops){ now = to; about = what; extra = more; drops = d; repaint(); if (other) again(); }
@@ -56,7 +56,7 @@ int AudioPage::lay(int width){
 void AudioPage::paint(Graphics& g){
   const auto& t = eui::theme(); g.fillAll(look::panel);
   auto cap = [&](const char* s, Rectangle<int> r){ g.setColour(look::text2); g.setFont(t.mono(12, 600)); eui::spaced(g, s, r.toFloat(), Justification::centredLeft, 1.4f); };
-  cap("WHERE THE SOUND GOES", capWay_); cap("ROOM", capRoom_);
+  cap("WHERE THE SOUND GOES", capWay_); cap("BUFFER", capRoom_);
   g.setColour(look::text2); g.setFont(t.ui(13.5f, 500));
   g.drawFittedText(now, now_, Justification::topLeft, 2, 0.9f); g.drawFittedText(about, about_, Justification::topLeft, 2, 0.9f); g.drawFittedText(extra, extra_, Justification::topLeft, 1, 0.9f);
   g.drawFittedText("How often the sound ran dry since Euclid opened.", dry_, Justification::topLeft, 2, 0.9f);

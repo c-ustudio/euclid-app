@@ -103,8 +103,11 @@ void Engine::captureScene(int idx, bool mutes){
   activeScene = idx; pendingScene = -1;   // as holding the scene button does
 }
 // a part as it's saved: a scene, and what a scene leaves out (the octave, the scale, the accents)
+json motionJson(const std::shared_ptr<const Motion>& m){
+  json a = json::array(); if (m) for (int l = 0; l < MOTION_LANES; l++){ const auto& L = m->l[(size_t)l]; if (L.p.empty()) continue; json p = json::array(); for (const auto& x : L.p){ p.push_back((int)x.at); p.push_back((int)x.v); } a.push_back({ l, L.bars, p }); } return a;
+}
 json partJson(const std::vector<Ring>& rings, uint32_t mutes){
-  json a = json::array(); int at = 0; for (const Ring& t : rings){ json o = ringPat(t); o["mu"] = (int)((mutes >> at++) & 1u); o["oc"] = t.oct; o["sc"] = t.scale; o["rt"] = t.root; o["ac"] = num(t.ac); a.push_back(o); } return a;
+  json a = json::array(); int at = 0; for (const Ring& t : rings){ json o = ringPat(t); o["mu"] = (int)((mutes >> at++) & 1u); o["oc"] = t.oct; o["sc"] = t.scale; o["rt"] = t.root; o["ac"] = num(t.ac); if (t.mo) o["mo"] = motionJson(t.mo); a.push_back(o); } return a;
 }
 // Random (varyRing / randomPerform): Math.random in the web app, a seed here
 bool Engine::randomPerform(uint32_t seed){
@@ -189,6 +192,7 @@ json harmJson(const Harmony& harm){
   const Arc& A = harm.arc; const Arc D;
   const bool arcDefault = !A.on && A.len == D.len && A.sh == D.sh && A.ten == D.ten && A.col == D.col && A.den == D.den;
   h["arc"] = arcDefault ? json(nullptr) : json({ {"on", A.on ? 1 : 0}, {"len", A.len}, {"sh", A.sh}, {"ten", num(A.ten)}, {"col", num(A.col)}, {"den", num(A.den)} });
+  if (harm.mo) h["mo"] = motionJson(harm.mo);
   return h;
 }
 std::string Engine::savePattern() const {
@@ -220,6 +224,7 @@ std::string Engine::savePattern() const {
     if (json nd = encNudges(t); !nd.is_null()) o["nd"] = nd;
     if (json in = encInner(t); !in.is_null()) o["ri"] = in;
     if (t.ac > 0) o["ac"] = num(jsRound(t.ac * 100) / 100);
+    if (t.mo) o["mo"] = motionJson(t.mo);
     st["tracks"].push_back(o);
   }
   st["bpm"] = num(bpm);

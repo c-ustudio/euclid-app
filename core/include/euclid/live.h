@@ -43,6 +43,7 @@ struct LiveRing {
   int32_t duckBy = -1;               // the ring that ducks this one (RingSound::dkBy; -1: none) ...
   float duck = 0;                    // ... and how far down it is right now: 0 not at all, 1 silent. (env has it in already)
   float route[LIVE_ROUTES] = {};     // what each of its routes adds right now, in the order of Ring::mod.routes
+  uint8_t mo = 0, moRec = 0;         // the lanes that have a line in the block it's on, and those being written now, a bit each
   float lock[5] = { -1, -1, -1, -1, -1 };   // the last note's own Tone, Shape, Body, Length, Model over the panel's (NoteEvent::pl), -1: none
   // where this ring is at the reader's moment: the step, and how far through it
   int32_t stepAt(double dt, float& f) const {
@@ -68,7 +69,8 @@ struct LiveState {
   int32_t playing = 0, bar = 0;
   uint32_t run = 0;                  // counts runs (Engine::runs())
   float arc = 0;
-  float macro[4] = { 0, 0, 0, 0 }, x = 0.5f, y = 0.5f;
+  float macro[4] = { 0, 0, 0, 0 }, x = 0.5f, y = 0.5f;               // where the hand has them ...
+  float macroNow[4] = { 0, 0, 0, 0 }; uint8_t macroMo = 0, macroRec = 0;   // ... and as they're heard, with their motion; the ones with a line in this part, and those being written, a bit each
   int32_t nRings = 0;
   LiveRing rings[MAX_RINGS];
   char chord[16] = { 0 }, nextChord[16] = { 0 };   // as the app names them ("Am7"); "" without harmony

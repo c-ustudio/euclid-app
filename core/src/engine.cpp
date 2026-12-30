@@ -496,6 +496,7 @@ void Engine::start(uint32_t seed, bool replay, double at, int64_t fromStep){
   else { startRings_ = rings; if (usesParts) startParts_ = partsKept(); }
   stepCount_ = (int)std::max<int64_t>(0, fromStep); runFrom_ = stepCount_; runs_++; nextTime_ = at; later_.clear(); songRow_ = -1; songBar_ = 0; pendingSlot = -1; pendingScene = -1; songEnded_ = false;
   for (auto& t : rings) t.hn = 0;
+  motionStart();
   rng_.seed(seed); run_ = Run();
   dvOn_ = false; dvSnapOk_ = false; dvHas_.fill(false);
   clkAt_ = at; clkBeat_ = stepCount_ / 4.0; clkBpm_ = bpm; hits_.clear();   // modRunStart(nextTime, from / 4)
@@ -564,22 +565,25 @@ static double lfoWave(const std::string& w, double p){
 }
 
 void Engine::run(double until, std::vector<NoteEvent>& notes, std::vector<CcEvent>& ccs){
+  if (handAt >= 0) motionFollow(stepAt(handAt));
   while (nextTime_ < until){
     if (stepClock){ const double p = stepClock(stepCount_); if (p >= 0) nextTime_ = p; }   // each step on the outside clock's tick
     stepHist_[(size_t)(stepCount_ % STEP_HIST)] = nextTime_;
     flushLater(nextTime_, notes);
+    if (stepCount_ % 4 == 0) motionKeep();   // (before anything takes a ring to another block)
     if (stepCount_ % 16 == 8) halfBar();
     if (stepCount_ % 16 == 0){
       dvBar(stepCount_ / 16);   // before anything in the bar draws
       const int loads = slotLoads_;
       songTick();
       if (pendingSlot >= 0){ int k = pendingSlot; pendingSlot = -1; const int had = slotLoads_; loadSlot(k); if (queueLetsGo && slotLoads_ != had) for (auto& t : rings) t.solo = false; }
-      if (slotLoads_ != loads){ landedSlot = lastSlot_; landedAt = notes.size(); }
+      if (slotLoads_ != loads){ landedSlot = lastSlot_; landedAt = notes.size(); blocksAgain_ = true; }
       if (pendingScene >= 0) applyScene(pendingScene);
     }
     if (stepCount_ % 4 == 0) landWaiting();
     if (stepCount_ % 16 == 0) pieceTick();
     if (stepCount_ % 16 == 12) wander();
+    motionTick();
     { const int in = stepCount_ % 16; const Section* w = piece.on && pieceRow_ >= 0 && pieceRow_ < (int)piece.rows.size() ? &piece.rows[(size_t)pieceRow_] : nullptr;
       pieceFill_ = w && w->f > 0 && pieceBar_ == w->b - 1 && pieceTime_ >= w->times - 1 && in >= 16 - w->f; doneStep(in); }
     const double stepDur = 60.0 / bpm / 4.0;

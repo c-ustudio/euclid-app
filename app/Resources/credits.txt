@@ -1,7 +1,7 @@
 # Euclid is open source
 Copyright 2026 BUBBLE FIGHT Unipessoal LDA (Collective Unconscious). Euclid is open source: you can use its code, share it and change it under the GNU Affero General Public License, version 3, below. It comes without any warranty.
 Its source code is at github.com/c-ustudio/euclid-app
-The names Euclid and Collective Unconscious, the mark, and the songs in Demos aren't part of that licence.
+The names Euclid and Collective Unconscious, the mark, and the songs Midnight dubbie full, London culling full, Junglist drill and Breaking dark aren't part of that licence.
 
 # What Euclid is made of
 Euclid's sequencer, its harmony and its screens are Euclid's own. Under them is work by other people, named here with the licence each gives it under.

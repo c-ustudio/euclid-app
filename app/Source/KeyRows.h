@@ -54,6 +54,7 @@ public:
   HwKey& key(bool up){ return up ? *plus_ : *minus_; }
   bool small = false;                                 // half a row: its keys narrower, its name over its value
   std::function<double(double v, int d)> by;          // what - and + make of it, when it isn't one step
+  Writes writes;                                      // AUTOMATE, while the finger is on it
   Moved moved;                                        // what moves it: its name on the small screen, a tap there, a mark along its foot
   juce::Rectangle<float> screen() const { return read_.toFloat(); }
 private:
@@ -93,7 +94,7 @@ private:
   void step(int d);
 };
 
-// BY, DUCK's: a dot for each other ring, in its colour. Tap one, or slide along them and let go; its name is under BY
+// SOURCE, SIDECHAIN's: a dot for each other ring, in its colour. Tap one, or slide along them and let go; its name is under SOURCE
 class ByRow : public juce::Component, public Watcher {
 public:
   ByRow();
@@ -146,7 +147,7 @@ Rows stepRows(int ring, int step, const Open& open);  // one step: everything it
 Rows rhythmRows(std::unique_ptr<juce::Component> keep);
 Rows notesRows(const Open& open);
 Rows laneRows(int lane, bool inside);                 // the lit tab's value: with the steps, or going round at a length of its own (inside: its ring is on the glass)
-Rows soundRows();                                     // page 1: what shapes the sound; 2: how loud, and DUCK; 3: its model, and where it is
+Rows soundRows();                                     // page 1: what shapes the sound; 2: how loud, and SIDECHAIN; 3: its model, and where it is
 
 void drawCondition(juce::Graphics& g, juce::Rectangle<float> r, juce::Colour ink, int a, int b);   // a of b: b dots, the a-th lit
 

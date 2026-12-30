@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <JUCERPROJECT name="Euclid" projectType="guiapp" bundleIdentifier="studio.cu.euclid"
-              version="0.19.1" companyName="Collective Unconscious" companyWebsite="https://c-u.studio"
+              version="0.20.1" companyName="Collective Unconscious" companyWebsite="https://c-u.studio"
               id="EucL1d" useAppConfig="0" addUsingNamespaceToJuceHeader="1"
               displaySplashScreen="0" jucerFormatVersion="1" cppLanguageStandard="17"
               defines="JUCE_WEB_BROWSER=0&#10;JUCE_USE_CURL=0">
@@ -54,6 +54,8 @@
       <FILE id="BlksC1" name="Blocks.cpp" compile="1" resource="0" file="Source/Blocks.cpp"/>
       <FILE id="LivVH1" name="LiveView.h" compile="0" resource="0" file="Source/LiveView.h"/>
       <FILE id="LivVC1" name="LiveView.cpp" compile="1" resource="0" file="Source/LiveView.cpp"/>
+      <FILE id="LinVH1" name="LineView.h" compile="0" resource="0" file="Source/LineView.h"/>
+      <FILE id="LinVC1" name="LineView.cpp" compile="1" resource="0" file="Source/LineView.cpp"/>
       <FILE id="LinkH1" name="LinkSync.h" compile="0" resource="0" file="Source/LinkSync.h"/>
       <FILE id="LinkC1" name="LinkSync.cpp" compile="1" resource="0" file="Source/LinkSync.cpp"/>
     </GROUP>
@@ -330,7 +332,7 @@
   </MAINGROUP>
   <EXPORTFORMATS>
     <ANDROIDSTUDIO targetFolder="Builds/Android" androidMinimumSDK="26" androidTargetSDK="34"
-                   androidVersionCode="47" androidScreenOrientation="unspecified"
+                   androidVersionCode="49" androidScreenOrientation="unspecified"
                    androidBluetoothScanNeeded="1" androidBluetoothConnectNeeded="1"
                    androidInternetNeeded="1" microphonePermissionNeeded="1" androidManifestCustomXmlElements="&lt;manifest&gt;&lt;uses-feature android:name=&quot;android.software.midi&quot; android:required=&quot;false&quot;/&gt;&lt;uses-permission android:name=&quot;android.permission.FOREGROUND_SERVICE&quot;/&gt;&lt;uses-permission android:name=&quot;android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK&quot;/&gt;&lt;uses-permission android:name=&quot;android.permission.POST_NOTIFICATIONS&quot;/&gt;&lt;uses-permission android:name=&quot;android.permission.CHANGE_WIFI_MULTICAST_STATE&quot;/&gt;&lt;application android:icon=&quot;@mipmap/ic_launcher&quot; android:enableOnBackInvokedCallback=&quot;false&quot;&gt;&lt;activity android:name=&quot;studio.cu.euclid.EuclidActivity&quot; android:stateNotNeeded=&quot;true&quot; android:configChanges=&quot;keyboard|keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|navigation|uiMode|density|fontScale|locale|layoutDirection|colorMode|touchscreen|mcc|mnc&quot;/&gt;&lt;service android:name=&quot;studio.cu.euclid.PlaybackService&quot; android:exported=&quot;false&quot; android:foregroundServiceType=&quot;mediaPlayback&quot;/&gt;&lt;/application&gt;&lt;/manifest&gt;"
                    externalLibraries="euclid_sound&#10;euclid_mi&#10;euclid_core"

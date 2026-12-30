@@ -16,6 +16,7 @@ struct Param {
   // whole: by whole ones only; up: never back
   std::string dst; double span = 1; bool whole = false, up = false;
   std::function<double(const Engine&, const Sound&)> spanOf;   // (when that depends on the sound)
+  int macro = -1;                                 // one of the four macros (0..3): AUTOMATE writes its line in the part, not a ring's
   Param to(const char* d, double s = 1, bool w = false) const { Param p = *this; p.dst = d; p.span = s; p.whole = w; return p; }
 };
 
@@ -37,13 +38,37 @@ public:
   void touch(){ at_ = juce::Time::getMillisecondCounter(); }
   const eui::Move& of() const { return of_; }
   double amount() const { return amount_; }
-  double lo() const { return of_.route < 0 ? 0 : -1; }   // (DUCK only goes down)
+  double lo() const { return of_.route < 0 ? 0 : -1; }   // (SIDECHAIN only goes down)
   void set(double a);                             // -1..1, in steps of 1%; part of the gesture in hand
   juce::String value() const;
+  // AUTOMATION: the line itself, small, beside its name, and how far along it is (-1: it isn't playing)
+  bool line() const { return !line_.empty() && !on_; }
+  bool opens(juce::Component& c, const Param& p) const;   // the name says AUTOMATION: its line opens instead (true)
+  void drawLine(juce::Graphics&, juce::Rectangle<float> r) const;
 private:
+  std::vector<float> line_; float along_ = -1; bool writing_ = false;
   std::vector<eui::Move> moves_; double span_ = 1, mark_ = 0, shown_ = 0;
   bool on_ = false; eui::Move of_; double amount_ = 0; int ring_ = -1; juce::uint32 gen_ = 0, at_ = 0;
 };
+
+// AUTOMATE lit, and it plays: a finger on a control writes a line in the block instead of turning the knob, which stays where it stands. The line goes
+// from where the sound is now, a value for each step the finger is there; when it lets go, what was there before goes on
+class Writes {
+public:
+  ~Writes(){ end(); }
+  bool begin(const Param& p, juce::Component& c); // the drag starts, on c. true: it writes, from from(). false: the knob turns, as ever
+  double from() const { return from_; }
+  void to(const Param& p, double v);              // v: where the finger has the control, in its own units
+  void end();
+  bool on() const { return on_; }
+  double at() const { return at_; }
+  static juce::Colour red(){ return juce::Colour(0xffFF4D3D); }
+private:
+  bool on_ = false; int ring_ = -1, lane_ = -1; juce::uint32 of_ = 0; double knob_ = 0, span_ = 1, from_ = 0, at_ = 0;
+};
+
+// where a control's line opens, large (the Screen): the name AUTOMATION tapped
+struct LineHost { virtual ~LineHost() = default; virtual void openLine(const Param& p, int ring) = 0; virtual void noRoom(juce::Component& c) = 0; };   // (noRoom: this one can't be written any more, and why)
 
 class Btn : public juce::Component, private juce::Timer {
 public:
@@ -84,12 +109,16 @@ public:
   void mouseUp(const juce::MouseEvent&) override;
   double value() const { return v_; }                // as it shows it
   void pull(const Engine& E, const Sound& S) override { const double n = p.get(E, S); if (n != v_){ v_ = n; dirty_ = true; } if (named() && moved.pull(p, E, S)) dirty_ = true; }
-  void tick() override { if (named() && moved.tick(p, v_)) dirty_ = true; if (dirty_){ dirty_ = false; repaint(); } }
+  void tick() override { if (named() && moved.tick(p, v_)) dirty_ = true; if (p.macro >= 0 && macTick()) dirty_ = true; if (dirty_){ dirty_ = false; repaint(); } }
+  bool macTick();
   Moved moved;                                       // what moves it (its name, under the label, is a touch of its own)
+  Writes writes;                                     // AUTOMATE, while the finger is on it
   virtual float nameWidth() const;                   // how wide the label is, at the left; 0: this one shows no names
   virtual juce::Rectangle<float> track() const;      // along which its value goes
   float at(double v) const { const auto t = track(); return t.getX() + t.getWidth() * (float)juce::jlimit(0.0, 1.0, (v - p.lo) / juce::jmax(1e-9, p.hi - p.lo)); }   // where a value is on it
 protected:
+  float macMark_ = -1; bool macLine_ = false;        // a macro's: where its line has it now (-1: on the knob)
+  bool takes();                                      // the drag starts: AUTOMATE writes it, or it's one undo step
   double v_ = 0, v0_ = 0; bool dirty_ = true, onName_ = false; int axis_ = 0;   // 0 undecided, 1 sideways (ours), 2 up-down (the page scrolls)
   bool named() const { return !p.dst.empty() && nameWidth() > 0; }
   void setValue(double v);
